@@ -4,7 +4,7 @@ import Link from "next/link";
 import { FormEvent, Suspense, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Header, Footer } from "@/components/MarketplaceChrome";
+import { PageShell, PageStatus } from "@/components/MarketplaceChrome";
 import { fetchJson, withBearer } from "@/lib/api";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
@@ -16,7 +16,7 @@ const reportCategories = [
 ];
 
 export default function ReportPage() {
-  return <Suspense fallback={<main className="p-8 text-sm text-[#718198]">Loading report form...</main>}><ReportForm /></Suspense>;
+  return <Suspense fallback={<PageStatus>Loading report form...</PageStatus>}><ReportForm /></Suspense>;
 }
 
 function ReportForm() {
@@ -58,47 +58,43 @@ function ReportForm() {
     }
   }
 
-  const targetLabel = target.listingId ? `listing #${target.listingId}` : target.userId ? `user #${target.userId}` : "";
+  const targetLabel = target.listingId ? `listing ${target.listingId}` : target.userId ? `user ${target.userId}` : "";
+  const cancelHref = target.listingId ? `/books/${target.listingId}` : "/browse";
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]">
-      <Header active="Browse" />
-      <main className="flex flex-1 items-center justify-center px-5 py-12">
-        <section className="w-full max-w-[470px] rounded-2xl border border-[#dce4ee] bg-white p-7 shadow-sm">
-          {sent ? (
-            <div className="py-8 text-center">
-              <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#e1fbf7] text-xl text-[#12b6aa]" aria-hidden="true">✓</span>
-              <h1 className="mt-4 text-xl font-extrabold">Report received</h1>
-              <p role="status" className="mt-2 text-[11px] leading-5 text-[#718198]">Thank you for helping keep Campus Exchange safe. Your report is private and will be reviewed by an administrator.</p>
-              <Link href="/browse" className="mt-6 inline-block rounded-lg bg-[#2864ed] px-5 py-3 text-[10px] font-bold text-white">Back to Browse</Link>
-            </div>
-          ) : (
-            <>
-              <h1 className="text-xl font-extrabold">Report a listing or user</h1>
-              <p className="mt-2 text-[10px] leading-4 text-[#718198]">Tell us what happened. Reports are private and visible only to the review team.</p>
-              {targetLabel && <p className="mt-3 rounded-lg bg-[#edf4ff] p-3 text-xs font-bold text-[#244f9e]">Reporting {targetLabel}</p>}
-              <form onSubmit={submit} className="mt-5 space-y-3">
-                <label className="label">Reason
-                  <select value={category} onChange={(event) => setCategory(event.target.value)}>
-                    {reportCategories.map((item) => <option key={item}>{item}</option>)}
-                  </select>
-                </label>
-                <label className="label">Additional details
-                  <textarea required minLength={10} maxLength={2000} rows={5} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Describe the specific safety or policy concern." />
-                </label>
-                <p className="text-[10px] leading-4 text-[#718198]">Your account identifies the report privately to the review team. Do not include passwords, bank information, or unnecessary personal details.</p>
-                {error && <p role="alert" className="rounded-lg bg-[#fff0bf] p-3 text-[11px] font-bold text-[#895200]">{error}</p>}
-                {sessionStatus !== "authenticated" && sessionStatus !== "loading" && <p className="text-xs text-[#895200]">Sign in is required to submit a report.</p>}
-                <div className="flex justify-end gap-3 border-t pt-5">
-                  <Link href="/browse" className="rounded-lg border px-4 py-3 text-[10px] font-bold">Cancel</Link>
-                  <button disabled={busy || sessionStatus !== "authenticated"} className="rounded-lg bg-[#e45757] px-4 py-3 text-[10px] font-bold text-white disabled:opacity-50">{busy ? "Sending..." : "Submit report"}</button>
-                </div>
-              </form>
-            </>
-          )}
-        </section>
+    <PageShell active="Browse">
+      <main className="mx-auto w-full max-w-[640px] flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        {sent ? (
+          <>
+            <h1 className="text-3xl font-bold">Report received</h1>
+            <p role="status" className="mt-3 leading-7">An administrator will review it. Your report is private, and the other student is not told who sent it.</p>
+            <Link href="/browse" className="btn btn-primary mt-6">Back to browse</Link>
+          </>
+        ) : (
+          <>
+            <h1 className="text-3xl font-bold">Report a listing or user</h1>
+            <p className="mt-3 leading-7 text-muted">Tell us what happened. Only the review team can see your report and who sent it.</p>
+            {targetLabel && <p className="mt-4 font-semibold">You are reporting {targetLabel}.</p>}
+            <form onSubmit={submit} className="panel mt-5 space-y-5 p-5 sm:p-6">
+              <label className="label">Reason
+                <select value={category} onChange={(event) => setCategory(event.target.value)}>
+                  {reportCategories.map((item) => <option key={item}>{item}</option>)}
+                </select>
+              </label>
+              <label className="label">What happened?
+                <textarea required minLength={10} maxLength={2000} rows={6} value={description} onChange={(event) => setDescription(event.target.value)} aria-describedby="report-help" />
+                <span id="report-help" className="hint">Leave out passwords, bank details, and personal information we do not need.</span>
+              </label>
+              {error && <p role="alert" className="notice notice-caution">{error}</p>}
+              {sessionStatus !== "authenticated" && sessionStatus !== "loading" && <p className="notice notice-caution">Sign in to send a report.</p>}
+              <div className="flex flex-wrap gap-3">
+                <button disabled={busy || sessionStatus !== "authenticated"} className="btn btn-primary">{busy ? "Sending..." : "Send report"}</button>
+                <Link href={cancelHref} className="btn btn-secondary">Cancel</Link>
+              </div>
+            </form>
+          </>
+        )}
       </main>
-      <Footer />
-    </div>
+    </PageShell>
   );
 }

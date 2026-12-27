@@ -5,9 +5,12 @@ import Image from "next/image";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import { Header, Footer } from "@/components/MarketplaceChrome";
+import { BookSpine } from "@/components/ListingCard";
+import { PageShell, PageStatus } from "@/components/MarketplaceChrome";
+import { SafetyNote } from "@/components/SafetyNote";
 import { fetchJson, withBearer } from "@/lib/api";
-import type { Listing } from "@/lib/listings";
+import { campusLabel } from "@/lib/campuses";
+import { priceLabel, type Listing } from "@/lib/listings";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
@@ -25,48 +28,64 @@ export default function BookDetails() {
   }, [params.id, session?.user.accessToken]);
 
   if (status === "loading" || (session?.user.accessToken && !listing && !error)) {
-    return <main className="flex min-h-screen items-center justify-center bg-[#f7f9fc] text-sm text-[#718198]">Loading approved listing...</main>;
+    return <PageStatus>Loading book...</PageStatus>;
   }
   if (!listing || error) {
     return (
-      <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]">
-        <Header active="Browse" />
-        <main className="flex flex-1 items-center justify-center px-5">
-          <div className="text-center"><h1 className="text-lg font-bold">{error || "This listing is not available."}</h1><p className="mt-2 text-xs text-[#718198]">Only approved, active listings can be opened.</p><Link href="/browse" className="mt-4 inline-block text-xs font-bold text-[#2864ed]">Back to Browse</Link></div>
+      <PageShell active="Browse">
+        <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-12 sm:px-6">
+          <h1 className="text-2xl font-bold">{error || "This listing is not available."}</h1>
+          <p className="mt-2 text-muted">It may have been sold, expired, or taken down.</p>
+          <Link href="/browse" className="btn btn-primary mt-6">Browse other books</Link>
         </main>
-        <Footer />
-      </div>
+      </PageShell>
     );
   }
 
+  const facts = [
+    ["Course code", listing.courseCode],
+    ["Condition", listing.condition],
+    ["Campus", campusLabel(listing.campus)],
+    ["Type of book", listing.category],
+  ];
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]">
-      <Header active="Browse" />
-      <main className="mx-auto w-full max-w-[970px] flex-1 px-5 py-7">
-        <Link href="/browse" className="text-[11px] font-medium text-[#2161ee]">← &nbsp;Back to Browse</Link>
-        <div className="mt-4 grid gap-8 lg:grid-cols-[365px_1fr]">
-          <div className="flex min-h-[360px] items-center justify-center overflow-hidden rounded-xl bg-[#edf4ff] text-center text-xl font-black text-[#2864ed]">
-            {listing.imageUrl ? <Image src={listing.imageUrl} alt={`${listing.title} book cover`} width={365} height={460} unoptimized className="h-full w-full object-cover" /> : <span className="text-xs font-semibold text-[#718198]">No book photo provided</span>}
+    <PageShell active="Browse">
+      <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 py-6 sm:px-6 sm:py-8">
+        <Link href="/browse" className="link">Back to browse</Link>
+        <div className="mt-5 grid items-start gap-8 lg:grid-cols-[420px_1fr] lg:gap-12">
+          <div className={`flex overflow-hidden rounded-md ${listing.imageUrl ? "h-[380px] sm:h-[500px]" : "h-[240px] sm:h-[420px]"}`}>
+            <div className={listing.imageUrl ? "w-20 shrink-0 sm:w-24" : "w-32 shrink-0 sm:w-40"}><BookSpine listing={listing} large /></div>
+            {listing.imageUrl ? (
+              <div className="relative flex-1 bg-white"><Image src={listing.imageUrl} alt={`Photo of ${listing.title}`} fill unoptimized className="object-contain" /></div>
+            ) : (
+              <p className="flex flex-1 items-end border border-l-0 border-line bg-white p-5 text-[15px] text-muted">The seller has not added a photo. Ask to see the book before you agree.</p>
+            )}
           </div>
+
           <div>
-            <div className="flex flex-wrap gap-2 text-[9px]"><span className="rounded bg-[#edf4ff] px-2 py-1 font-bold text-[#2864ed]">{listing.category}</span><span className="rounded border px-2 py-1">{listing.courseCode}</span><span className="rounded border px-2 py-1">{listing.condition}</span><span className="rounded bg-[#e2f7ed] px-2 py-1 font-bold text-[#13835c]">Approved · Active</span></div>
-            <h1 className="mt-4 text-3xl font-extrabold tracking-tight">{listing.title}</h1>
-            <p className="mt-3 text-2xl font-black">{listing.isTrade ? "For exchange" : `R ${listing.price}`}</p>
-            {listing.isTrade && <p className="mt-2 text-sm text-[#60728d]">Looking for: {listing.tradeRequest}</p>}
-            <h2 className="mt-6 text-[10px] font-bold uppercase text-[#718198]">Description</h2>
-            <p className="mt-3 whitespace-pre-wrap text-xs leading-6 text-[#25334a]">{listing.description}</p>
-            <h2 className="mt-6 text-[10px] font-bold uppercase text-[#718198]">Campus</h2>
-            <p className="mt-2 text-xs">{listing.campus}</p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2">
-              <Link href={`/seller?listing=${listing.id}`} className="rounded-lg bg-[#2864ed] py-3 text-center text-xs font-bold text-white">Contact Seller</Link>
-              <Link href={`/report?listing=${listing.id}`} className="rounded-lg bg-[#e45757] py-3 text-center text-xs font-bold text-white">Report a problem</Link>
+            <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{listing.title}</h1>
+            <p className={`condensed mt-4 text-5xl leading-none ${listing.isTrade ? "text-available" : ""}`}>{priceLabel(listing)}</p>
+            {listing.isTrade && <p className="mt-3 text-lg"><span className="font-semibold">Looking for:</span> {listing.tradeRequest}</p>}
+
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href={`/seller?listing=${listing.id}`} className="btn btn-primary min-h-[52px] px-7">Contact seller</Link>
+              {listing.isTrade && <Link href={`/exchange?listing=${listing.id}`} className="btn btn-secondary min-h-[52px] px-7">Request an exchange</Link>}
             </div>
-            {listing.isTrade && <Link href={`/exchange?listing=${listing.id}`} className="mt-3 block rounded-lg border border-[#2864ed] bg-white py-3 text-center text-xs font-bold text-[#2864ed]">Request an exchange</Link>}
-            <div className="mt-6 rounded-xl bg-[#fff0bf] p-4 text-[10px] leading-4 text-[#895200]"><b>Meet safely</b><br />Meet in a public on-campus space during daylight hours, confirm sale or exchange details, and inspect the book before completing the exchange.</div>
+
+            <dl className="mt-8 grid grid-cols-2 gap-x-6 gap-y-4 border-y border-line py-5">
+              {facts.map(([term, value]) => (
+                <div key={term}><dt className="text-[15px] text-muted">{term}</dt><dd className="font-semibold break-words">{value}</dd></div>
+              ))}
+            </dl>
+
+            <h2 className="mt-7 text-xl font-bold">Description</h2>
+            <p className="mt-2 max-w-[68ch] whitespace-pre-wrap break-words leading-7">{listing.description}</p>
+            <div className="mt-7"><SafetyNote exchange={listing.isTrade} /></div>
+            <p className="mt-5"><Link href={`/report?listing=${listing.id}`} className="link">Report this listing</Link></p>
           </div>
         </div>
       </main>
-      <Footer />
-    </div>
+    </PageShell>
   );
 }

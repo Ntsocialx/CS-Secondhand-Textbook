@@ -19,3 +19,9 @@ export type Listing = {
   isTrade: boolean;
   tradeRequest?: string;
 };
+
+export function priceLabel(listing: Pick<Listing, "isTrade" | "price">) {
+  if (listing.isTrade) return "For exchange";
+  const amount = Number(listing.price);
+  return `R ${Number.isInteger(amount) ? amount : amount.toFixed(2)}`;
+}

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Footer, Header } from "@/components/MarketplaceChrome";
+import { PageShell } from "@/components/MarketplaceChrome";
 
 const rules = [
   ["Genuine books only", "List a physical book that you lawfully own and may transfer. Photocopied, pirated, counterfeit, stolen, or otherwise unauthorized copies are not allowed."],
@@ -12,24 +12,22 @@ const rules = [
 
 export default function MarketplacePoliciesPage() {
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]">
-      <Header />
-      <main className="mx-auto w-full max-w-[900px] flex-1 px-5 py-10">
-        <Link href="/sell" className="text-xs font-bold text-[#2161ee]">← Back to listing form</Link>
-        <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.16em] text-[#2864ed]">Version 2026-09</p>
-        <h1 className="mt-2 text-3xl font-extrabold">Marketplace rules and review policy</h1>
-        <p className="mt-3 max-w-3xl text-sm leading-6 text-[#60728d]">These product rules guide listings and moderation. They are not legal advice and do not guarantee legal compliance or prevent disputes. The final terms, fee/refund handling, privacy and retention language need review by the marketplace owner and a qualified South African legal professional before launch.</p>
-        <section className="mt-8 grid gap-4">
+    <PageShell>
+      <main className="mx-auto w-full max-w-[760px] flex-1 px-4 py-8 sm:px-6 sm:py-10">
+                <h1 className="text-3xl font-bold sm:text-4xl">Marketplace rules and review policy</h1>
+        <p className="mt-2 text-muted">Version 2026-09</p>
+        <p className="mt-4 leading-7 text-muted">These product rules guide listings and moderation. They are not legal advice and do not guarantee legal compliance or prevent disputes. The final terms, fee/refund handling, privacy and retention language need review by the marketplace owner and a qualified South African legal professional before launch.</p>
+        <section className="mt-8 divide-y divide-line border-y border-line">
           {rules.map(([title, copy], index) => (
-            <article key={title} className="rounded-xl border border-[#dce4ee] bg-white p-5">
-              <h2 className="font-bold">{index + 1}. {title}</h2>
-              <p className="mt-2 text-sm leading-6 text-[#60728d]">{copy}</p>
+            <article key={title} className="py-5">
+              <h2 className="text-lg font-bold">{index + 1}. {title}</h2>
+              <p className="mt-1.5 leading-7">{copy}</p>
             </article>
           ))}
         </section>
-        <section className="mt-7 rounded-xl bg-[#edf4ff] p-5">
-          <h2 className="font-bold">Fee, duration, and review steps</h2>
-          <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm leading-6 text-[#43536d]">
+        <section className="mt-8">
+          <h2 className="text-2xl font-bold">Fee, duration, and review steps</h2>
+          <ol className="mt-3 list-decimal space-y-3 pl-6 leading-7">
             <li>R5 is charged per book listing for one 30-day period, whether offered for sale or exchange.</li>
             <li>Transfer the fee using the receiving account instructions shown in the signed-in listing flow. Do not send bank passwords, PINs, or card details.</li>
             <li>Upload proof of payment. Redact unrelated transactions or balances while keeping the amount, recipient, payment date, and reference readable.</li>
@@ -37,10 +35,9 @@ export default function MarketplacePoliciesPage() {
             <li>If payment proof or content is rejected, the owner can see a reason and take the requested action. Renewals require a new R5 transfer and proof for another 30 days.</li>
           </ol>
         </section>
-        <p className="mt-6 text-xs leading-5 text-[#718198]">Meeting safety, book sales, and exchanges are arranged between students. Report suspected unlawful or unsafe listings using the report link on a listing. Campus Exchange may review reports and take action consistent with these rules.</p>
-        <Link href="/sell" className="mt-7 inline-flex rounded-lg bg-[#2864ed] px-5 py-3 text-xs font-bold text-white">Continue to list a book</Link>
+        <p className="mt-8 leading-7 text-muted">Meeting safety, book sales, and exchanges are arranged between students. Report suspected unlawful or unsafe listings using the report link on a listing. Campus Exchange may review reports and take action consistent with these rules.</p>
+        <Link href="/sell" className="btn btn-primary mt-7">List a book</Link>
       </main>
-      <Footer />
-    </div>
+    </PageShell>
   );
 }

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Header, Footer } from "@/components/MarketplaceChrome";
+import { PageShell, PageStatus } from "@/components/MarketplaceChrome";
 import { fetchJson, withBearer } from "@/lib/api";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
@@ -20,7 +20,7 @@ type ExchangeRequest = {
 };
 
 export default function ExchangeConfirmationPage() {
-  return <Suspense fallback={<main className="p-8 text-sm text-[#718198]">Checking your request...</main>}><ExchangeConfirmationContent /></Suspense>;
+  return <Suspense fallback={<PageStatus>Checking your request...</PageStatus>}><ExchangeConfirmationContent /></Suspense>;
 }
 
 function ExchangeConfirmationContent() {
@@ -52,30 +52,26 @@ function ExchangeConfirmationContent() {
     return () => { cancelled = true; };
   }, [id, session?.user.accessToken, status]);
 
+  const checking = status === "loading" || (Boolean(id && session?.user.accessToken) && loading);
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]">
-      <Header active="Browse" />
-      <main className="flex flex-1 items-center justify-center px-5 py-12">
-        <section className="w-full max-w-[560px] rounded-2xl border border-[#dce4ee] bg-white p-7 text-center shadow-sm">
-          {(status === "loading" || (Boolean(session?.user.accessToken) && loading)) ? <p className="text-sm text-[#718198]">Checking your request...</p>
-            : !id || !session?.user.accessToken ? <><h1 className="text-xl font-extrabold">Exchange request not found</h1><p className="mt-3 text-sm text-[#718198]">Open a request from your exchange history or return to Browse.</p></>
-            : error ? <><h1 className="text-xl font-extrabold">Could not load confirmation</h1><p role="alert" className="mt-3 text-sm text-[#895200]">{error}</p></>
-              : exchange && <>
-                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#e2f7ed] text-xl text-[#13835c]" aria-hidden="true">✓</span>
-                <h1 className="mt-4 text-2xl font-extrabold">Exchange request sent</h1>
-                <p role="status" className="mt-2 text-sm leading-6 text-[#60728d]">
-                  Your offer of <b>{exchange.offeredBookTitle}</b> ({exchange.offeredBookCourse}) was sent for <b>{exchange.listingTitle}</b>.
-                </p>
-                <p className="mt-3 rounded-lg bg-[#edf4ff] p-3 text-xs font-bold text-[#244f9e]">Status: {exchange.status}</p>
-                <p className="mt-4 text-xs leading-5 text-[#718198]">The listing owner can accept or decline. Check your exchange requests for status updates. Arrange any meetup in a public campus area during daylight; the portal does not provide chat or payments.</p>
-              </>}
-          <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Link href="/exchange" className="rounded-lg bg-[#2864ed] px-5 py-3 text-xs font-bold text-white">View exchange requests</Link>
-            <Link href={exchange ? `/books/${exchange.listingId}` : "/browse"} className="rounded-lg border border-[#cbd8eb] px-5 py-3 text-xs font-bold">Back to listing</Link>
-          </div>
-        </section>
+    <PageShell active="Exchanges">
+      <main className="mx-auto w-full max-w-[640px] flex-1 px-4 py-10 sm:px-6 sm:py-14">
+        {checking ? <p role="status" className="text-muted">Checking your request...</p> : (
+          <>
+            {error ? <><h1 className="text-3xl font-bold">Request could not be confirmed</h1><p role="alert" className="notice notice-caution mt-4">{error}</p></>
+              : exchange ? <>
+                <h1 className="text-3xl font-bold">Exchange request sent</h1>
+                <p role="status" className="mt-3 text-lg leading-8">You offered <b>{exchange.offeredBookTitle}</b> ({exchange.offeredBookCourse}) for <b>{exchange.listingTitle}</b>.</p>
+                <p className="mt-4 leading-7 text-muted">The owner can accept or decline. Check Exchanges for their answer, then meet in a public place on campus during daylight.</p>
+              </> : <><h1 className="text-3xl font-bold">Exchange request not found</h1><p className="mt-3 text-muted">Open Exchanges to see the requests you have sent.</p></>}
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link href="/exchange" className="btn btn-primary">View exchanges</Link>
+              <Link href={exchange ? `/books/${exchange.listingId}` : "/browse"} className="btn btn-secondary">{exchange ? "Back to the book" : "Browse books"}</Link>
+            </div>
+          </>
+        )}
       </main>
-      <Footer />
-    </div>
+    </PageShell>
   );
 }

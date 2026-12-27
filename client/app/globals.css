@@ -1,108 +1,225 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-archivo);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@theme {
+  --color-ink: #1f3650;
+  --color-muted: #50627a;
+  --color-action: #2864ed;
+  --color-action-dark: #1b4cc4;
+  --color-tint: #eaf1ff;
+  --color-page: #f4f7fb;
+  --color-line: #d5dfeb;
+  --color-available: #13795b;
+  --color-available-tint: #e3f5ed;
+  --color-caution: #fff0bf;
+  --color-caution-ink: #7a4700;
+  --color-plum: #6b3a5b;
+  --color-danger: #b3261e;
+}
+
+@layer base {
+  body {
+    background: var(--color-page);
+    color: var(--color-ink);
+    font-family: var(--font-sans), system-ui, sans-serif;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-action);
+    outline-offset: 2px;
+  }
+
+  /* Programmatic focus target of the skip link. */
+  main:focus {
+    outline: none;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+@layer components {
+  /* Condensed cut used for course codes, prices, and headlines. */
+  .condensed {
+    font-stretch: 75%;
+    font-weight: 700;
+  }
+
+  .panel {
+    border: 1px solid var(--color-line);
+    border-radius: 6px;
+    background: #ffffff;
+  }
+
+  .btn {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 8px 18px;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: center;
+  }
+
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  .btn-primary {
+    background: var(--color-action);
+    color: #ffffff;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-action-dark);
+  }
+
+  .btn-secondary {
+    border-color: #8fa3ba;
+    background: #ffffff;
+    color: var(--color-ink);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    border-color: var(--color-ink);
+  }
+
+  .link {
+    color: var(--color-action-dark);
+    font-weight: 600;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  .link:hover {
+    color: var(--color-ink);
+  }
+
+  .notice {
+    border-radius: 6px;
+    background: var(--color-tint);
+    padding: 12px 16px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .notice-caution {
+    background: var(--color-caution);
+    color: var(--color-caution-ink);
+  }
+
+  .notice-success {
+    background: var(--color-available-tint);
+    color: #0c5a43;
+  }
+
+  .label {
+    display: block;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  .hint {
+    display: block;
+    margin-top: 6px;
+    color: var(--color-muted);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.45;
+  }
+
+  .field,
+  .label input:not([type="checkbox"]),
+  .label select,
+  .label textarea {
+    display: block;
+    width: 100%;
+    min-height: 44px;
+    margin-top: 6px;
+    border: 1px solid #8fa3ba;
+    border-radius: 6px;
+    background: #ffffff;
+    padding: 9px 12px;
+    color: var(--color-ink);
+    font-size: 16px;
+    font-weight: 400;
+  }
+
+  .field::placeholder,
+  .label input::placeholder,
+  .label textarea::placeholder {
+    color: #64758b;
+    opacity: 1;
+  }
+
+  .label input[type="file"] {
+    border-style: dashed;
+    font-size: 15px;
+  }
+
+  .check {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+
+  .check input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin-top: 1px;
+    accent-color: var(--color-action);
+  }
+
+  .spine-text {
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    max-height: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .skip-link {
+    position: absolute;
+    left: -9999px;
+  }
+
+  .skip-link:focus {
+    position: fixed;
+    left: 16px;
+    top: 16px;
+    z-index: 100;
+    border-radius: 6px;
+    background: #ffffff;
+    padding: 10px 14px;
+  }
 }
 
-/* Accessible focus outline for keyboard users */
-:focus {
-  outline: none; /* remove default focus for browsers that don't support :focus-visible */
-}
-
-:focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 4px rgba(40,100,237,0.14);
-  border-radius: 6px;
-}
-
-/* Skip-link (visually hidden but visible on keyboard focus) */
-.skip-link {
-  position: absolute;
-  left: -9999px;
-  top: auto;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-}
-
-.skip-link:focus,
-.skip-link:active {
-  position: fixed;
-  left: 16px;
-  top: 16px;
-  width: auto;
-  height: auto;
-  padding: 8px 12px;
-  background: #ffffff;
-  color: #142039;
-  border-radius: 6px;
-  box-shadow: 0 6px 20px rgba(34,61,102,0.12);
-  z-index: 9999;
-}
-
-/* Respect users who prefer reduced motion */
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  ::before,
+  ::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
-}
-
-button,
-a,
-select {
-  transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, opacity 150ms ease;
-}
-
-.label {
-  display: block;
-  margin-top: 16px;
-  color: #142039;
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.label input,
-.label select,
-.label textarea {
-  display: block;
-  width: 100%;
-  margin-top: 7px;
-  border: 1px solid #dce4ee;
-  border-radius: 7px;
-  padding: 9px;
-  color: #64748b;
-  font-size: 10px;
-  font-weight: 400;
-  outline: none;
-}
-
-.label input:focus,
-.label select:focus,
-.label textarea:focus {
-  border-color: #2864ed;
-  box-shadow: 0 0 0 3px #edf4ff;
 }

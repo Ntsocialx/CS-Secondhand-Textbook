@@ -18,7 +18,6 @@ export const authOptions: NextAuthOptions = {
         email: { label: "Student email", type: "email" },
         password: { label: "Password", type: "password" },
         consent: { label: "Consent", type: "text" },
-        displayContactDetails: { label: "Display contact details", type: "text" },
       },
       async authorize(credentials) {
         if (!credentials) return null;
@@ -34,7 +33,6 @@ export const authOptions: NextAuthOptions = {
               consent: {
                 accepted: credentials.consent === "true",
                 version: "1.0",
-                displayContactDetails: credentials.displayContactDetails === "true",
               },
             }),
           });
@@ -58,6 +56,7 @@ export const authOptions: NextAuthOptions = {
       if (user) {
         token.accessToken = user.accessToken;
         token.role = user.role;
+        token.firstName = user.firstName;
       }
       return token;
     },
@@ -65,6 +64,7 @@ export const authOptions: NextAuthOptions = {
       if (session.user) {
         session.user.id = token.sub ?? "";
         session.user.role = token.role;
+        session.user.firstName = token.firstName;
         session.user.accessToken = token.accessToken;
       }
       return session;

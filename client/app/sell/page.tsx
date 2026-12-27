@@ -4,8 +4,11 @@ import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useSession } from "next-auth/react";
-import { Header, Footer } from "@/components/MarketplaceChrome";
+import { CampusSelect } from "@/components/CampusSelect";
+import { PageShell } from "@/components/MarketplaceChrome";
+import { PaymentDetails, type PaymentInstructions } from "@/components/PaymentDetails";
 import { fetchJson, withBearer } from "@/lib/api";
+import { isAcceptedProof, readFileAsDataUrl, readPhotoAsDataUrl } from "@/lib/files";
 import type { Listing } from "@/lib/listings";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
@@ -16,34 +19,16 @@ const initialForm = {
   price: "",
   condition: "Like New",
   description: "",
-  campus: "Tshwane University of Technology (TUT)",
+  campus: "",
   category: "Textbook",
   isTrade: false,
   tradeRequest: "",
 };
 
-type PaymentInstructions = {
-  fee: string;
-  currency: string;
-  periodDays: number;
-  accountHolder: string;
-  bank: string;
-  accountNumber: string;
-  accountType: string;
-};
-
-function readFileAsDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Unable to read that file."));
-    reader.onerror = () => reject(new Error("Unable to read that file."));
-    reader.readAsDataURL(file);
-  });
-}
-
 export default function Sell() {
   const { data: session } = useSession();
   const [form, setForm] = useState(initialForm);
+  const [savedCampus, setSavedCampus] = useState("");
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [policyAccepted, setPolicyAccepted] = useState(false);
@@ -87,6 +72,7 @@ export default function Sell() {
           isTrade: listing.isTrade,
           tradeRequest: listing.tradeRequest ?? "",
         });
+        setSavedCampus(listing.campus);
         setImageUrl(listing.imageUrl);
       }).catch((error: unknown) => {
         if (!cancelled) setMessage(error instanceof Error ? error.message : "Unable to load this listing for editing.");
@@ -107,14 +93,16 @@ export default function Sell() {
       event.target.value = "";
       return;
     }
-    readFileAsDataUrl(file).then(setImageUrl).catch((error: unknown) => {
+    setMessage("");
+    readPhotoAsDataUrl(file).then(setImageUrl).catch((error: unknown) => {
+      event.target.value = "";
       setMessage(error instanceof Error ? error.message : "Unable to read that image.");
     });
   }
 
   function chooseProof(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0] ?? null;
-    if (file && (!["image/jpeg", "image/png", "application/pdf"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+    if (file && !isAcceptedProof(file)) {
       setProofFile(null);
       setMessage("Choose a JPEG, PNG, or PDF payment proof up to 5MB.");
       event.target.value = "";
@@ -183,106 +171,101 @@ export default function Sell() {
     }
   }
 
+  const needsPayment = Boolean(listingId) && ["DUE", "REJECTED"].includes(paymentStatus ?? "");
+  // A new listing that is already saved must not be submitted twice.
+  const savedAsNew = Boolean(listingId) && !editingId;
+
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]">
-      <Header active="Sell" />
-      <main className="flex-1 px-5 py-9">
-        <div className="mx-auto max-w-[760px]">
-          <div className="mb-5">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#2864ed]">Seller centre</p>
-            <h1 className="mt-2 text-2xl font-extrabold">{editingId ? "Update your book listing" : "List a book"}</h1>
-            <p className="mt-2 text-sm leading-6 text-[#718198]">Pay R5 per book for a 30-day listing period. Your book stays private until an admin verifies payment and approves it under the marketplace rules.</p>
-          </div>
-          <form onSubmit={submitListing} className="rounded-xl border border-[#dce4ee] bg-white p-6 shadow-sm">
-            <h2 className="text-base font-bold">Book details</h2>
+    <PageShell active="Sell">
+      <main className="mx-auto w-full max-w-[720px] flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        <h1 className="text-3xl font-bold">{editingId ? "Update your listing" : "List a book"}</h1>
+        <p className="mt-2 max-w-[62ch] leading-7 text-muted">It costs R5 per book for 30 days, paid by bank transfer. Your book stays private until an admin has checked the payment and approved the listing.</p>
+
+        {!savedAsNew && (
+          <form onSubmit={submitListing} className="panel mt-6 space-y-5 p-5 sm:p-6">
             <label className="label">Book title
-              <input required maxLength={200} value={form.title} onChange={(event) => update("title", event.target.value)} placeholder="e.g. Introduction to Algorithms" />
+              <input required maxLength={200} value={form.title} onChange={(event) => update("title", event.target.value)} placeholder="Introduction to Algorithms" />
             </label>
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
               <label className="label">Course code
-                <input required maxLength={30} value={form.courseCode} onChange={(event) => update("courseCode", event.target.value.toUpperCase())} placeholder="e.g. CSC202" />
+                <input required maxLength={30} value={form.courseCode} onChange={(event) => update("courseCode", event.target.value.toUpperCase())} placeholder="CSC202" />
               </label>
-              <label className="label">Category
+              <label className="label">Type of book
                 <select value={form.category} onChange={(event) => update("category", event.target.value)}>
                   <option>Textbook</option><option>Bible</option><option>Comic Book</option><option>Manga</option>
                 </select>
               </label>
-            </div>
-            <label className="mt-5 flex items-center gap-2 text-xs font-semibold">
-              <input type="checkbox" checked={form.isTrade} onChange={(event) => update("isTrade", event.target.checked)} />
-              Offer this book for exchange instead of sale
-            </label>
-            {form.isTrade ? (
-              <label className="label">What book are you looking for?
-                <input required minLength={5} maxLength={2000} value={form.tradeRequest} onChange={(event) => update("tradeRequest", event.target.value)} placeholder="Book title, course code, or exchange requirements" />
-              </label>
-            ) : (
-              <label className="label">Asking price (Rand)
-                <input required min="0" max="100000" step="0.01" type="number" value={form.price} onChange={(event) => update("price", event.target.value)} placeholder="R 0.00" />
-              </label>
-            )}
-            <div className="grid gap-3 sm:grid-cols-2">
               <label className="label">Condition
                 <select value={form.condition} onChange={(event) => update("condition", event.target.value)}>
                   <option>Like New</option><option>Good</option><option>Acceptable</option><option>Worn</option>
                 </select>
               </label>
               <label className="label">Campus
-                <select value={form.campus} onChange={(event) => update("campus", event.target.value)}>
-                  <option>Tshwane University of Technology (TUT)</option><option>University of Cape Town (UCT)</option><option>Wits University</option><option>Stellenbosch University</option><option>University of Pretoria (UP)</option>
-                </select>
+                <CampusSelect required value={form.campus} saved={savedCampus} placeholder="Choose a campus" onChange={(campus) => update("campus", campus)} />
               </label>
             </div>
+            <fieldset>
+              <legend className="text-[15px] font-semibold">I want to</legend>
+              <div className="mt-2 flex flex-wrap gap-x-8 gap-y-3">
+                <label className="check"><input type="radio" name="offer" checked={!form.isTrade} onChange={() => update("isTrade", false)} /><span>Sell it</span></label>
+                <label className="check"><input type="radio" name="offer" checked={form.isTrade} onChange={() => update("isTrade", true)} /><span>Exchange it for another book</span></label>
+              </div>
+            </fieldset>
+            {form.isTrade ? (
+              <label className="label">Book you are looking for
+                <input required minLength={5} maxLength={2000} value={form.tradeRequest} onChange={(event) => update("tradeRequest", event.target.value)} placeholder="Title or course code" />
+              </label>
+            ) : (
+              <label className="label">Price in rand
+                <input required min="0" max="100000" step="0.01" type="number" inputMode="decimal" value={form.price} onChange={(event) => update("price", event.target.value)} placeholder="350" />
+              </label>
+            )}
             <label className="label">Description
-              <textarea required maxLength={2000} rows={4} value={form.description} onChange={(event) => update("description", event.target.value)} placeholder="Describe the edition, wear, highlighting, annotations, and anything important to a student." />
+              <textarea required maxLength={2000} rows={5} value={form.description} onChange={(event) => update("description", event.target.value)} aria-describedby="description-help" />
+              <span id="description-help" className="hint">Mention the edition, wear, highlighting, and missing pages.</span>
             </label>
-            <label className="label">Book photo (optional)
-              <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage} className="mt-2 w-full rounded-lg border border-dashed border-[#2864ed] bg-[#f8fbff] p-4 text-xs text-[#718198]" />
-              {imageUrl && <Image src={imageUrl} alt="Selected textbook preview" width={96} height={112} unoptimized className="mt-3 h-28 w-24 rounded object-cover" />}
-            </label>
-            <div className="mt-6 rounded-lg border border-[#dce4ee] bg-[#f8fbff] p-4 text-xs leading-5 text-[#43536d]">
-              <h2 className="font-bold text-[#142039]">Before submitting</h2>
-              <p className="mt-1">Only genuine, lawfully owned physical books may be listed. Do not list copied, pirated, counterfeit, stolen, misleading, or unrelated items. Keep descriptions and photos accurate, and do not share private information.</p>
-              <p className="mt-2">Your R5 fee covers one 30-day listing period. Payment is made by bank transfer outside this site; a listing becomes visible only after payment verification and content review. See the full <Link className="font-bold text-[#2161ee] underline" href="/policies">Marketplace rules and review policy</Link>.</p>
-              <label className="mt-4 flex items-start gap-2 font-semibold text-[#142039]">
-                <input required type="checkbox" checked={policyAccepted} onChange={(event) => setPolicyAccepted(event.target.checked)} className="mt-1" />
+            <div>
+              <label className="label">Photo of your book (optional)
+                <input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage} />
+                <span className="hint">JPG, PNG, or WebP, up to 5MB.</span>
+              </label>
+              {imageUrl && <Image src={imageUrl} alt="Your book photo" width={120} height={150} unoptimized className="mt-3 h-[150px] w-[120px] rounded object-cover" />}
+            </div>
+            <div className="border-t border-line pt-5">
+              <h2 className="text-lg font-bold">Marketplace rules</h2>
+              <p className="mt-1 leading-7 text-muted">Only genuine, lawfully owned physical books may be listed. Do not list copied, pirated, counterfeit, stolen, misleading, or unrelated items. Keep descriptions and photos accurate, and do not share private information. <Link className="link" href="/policies" target="_blank">Read the full rules</Link></p>
+              <label className="check mt-4 font-semibold">
+                <input required type="checkbox" checked={policyAccepted} onChange={(event) => setPolicyAccepted(event.target.checked)} />
                 <span>I have read and agree to the current marketplace rules for this listing.</span>
               </label>
             </div>
-            {instructionsError && <p role="status" className="mt-4 rounded-lg bg-[#fff0bf] p-3 text-xs text-[#895200]">{instructionsError} You may save the listing, but payment proof cannot be submitted until payment instructions are configured.</p>}
-            {message && <p role="status" className="mt-4 rounded-lg bg-[#edf4ff] p-3 text-xs font-medium text-[#244f9e]">{message}</p>}
-            <div className="mt-5 flex justify-end gap-3 border-t pt-5">
-              <Link href="/listings" className="rounded-md border px-4 py-2 text-xs font-semibold">My listings</Link>
-              <button disabled={busy || !policyAccepted} className="rounded-md bg-[#2864ed] px-5 py-2 text-xs font-bold text-white disabled:opacity-50">{busy ? "Saving..." : editingId ? "Save changes for review" : "Save and continue to payment"}</button>
+            {instructionsError && <p role="status" className="notice notice-caution">{instructionsError} You can save the listing now and pay later.</p>}
+            {message && <p role="status" className="notice">{message}</p>}
+            <div className="flex flex-wrap gap-3">
+              <button disabled={busy || !policyAccepted} className="btn btn-primary">{busy ? "Saving..." : editingId ? "Save changes for review" : "Save and continue to payment"}</button>
+              <Link href="/listings" className="btn btn-secondary">Cancel</Link>
             </div>
           </form>
+        )}
 
-          {listingId && ["DUE", "REJECTED"].includes(paymentStatus ?? "") && (
-            <section className="mt-5 rounded-xl border border-[#dce4ee] bg-white p-6 shadow-sm" aria-labelledby="payment-heading">
-              <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#2864ed]">Next step</p>
-              <h2 id="payment-heading" className="mt-2 text-lg font-extrabold">Pay the R5 listing fee</h2>
-              <p className="mt-2 text-xs leading-5 text-[#60728d]">Transfer the fee using the details below, then upload your proof. Use reference <strong>CE-{listingId}</strong>. Never send cash or payment credentials through this portal.</p>
-              {instructions ? (
-                <dl className="mt-4 grid gap-2 rounded-lg bg-[#f8fbff] p-4 text-xs sm:grid-cols-2">
-                  <div><dt className="text-[#718198]">Account holder</dt><dd className="font-bold">{instructions.accountHolder}</dd></div>
-                  <div><dt className="text-[#718198]">Bank</dt><dd className="font-bold">{instructions.bank}</dd></div>
-                  <div><dt className="text-[#718198]">Account number</dt><dd className="font-bold">{instructions.accountNumber}</dd></div>
-                  <div><dt className="text-[#718198]">Account type</dt><dd className="font-bold">{instructions.accountType}</dd></div>
-                  <div><dt className="text-[#718198]">Fee / period</dt><dd className="font-bold">R{instructions.fee} / {instructions.periodDays} days</dd></div>
-                </dl>
-              ) : (
-                <p role="alert" className="mt-4 rounded-lg bg-[#fff0bf] p-3 text-xs text-[#895200]">Payment destination is not configured. Your draft is private; ask the administrator to configure the receiving account before transferring money.</p>
-              )}
-              <label className="label">Proof of payment (JPG, PNG, or PDF; up to 5MB)
-                <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={chooseProof} className="mt-2 w-full rounded-lg border border-dashed border-[#2864ed] bg-[#f8fbff] p-4 text-xs text-[#718198]" />
-              </label>
-              <p className="mt-2 text-[11px] leading-5 text-[#718198]">Do not upload a full bank statement or expose unrelated transactions. Redact unrelated information, but keep the amount, recipient, date, and reference readable.</p>
-              <button type="button" disabled={busy || !instructions || !proofFile} onClick={submitProof} className="mt-4 rounded-lg bg-[#142039] px-5 py-3 text-xs font-bold text-white disabled:opacity-50">{busy ? "Uploading..." : "Upload proof for review"}</button>
-            </section>
-          )}
-        </div>
+        {savedAsNew && message && <p role="status" className="notice mt-6">{message}</p>}
+
+        {needsPayment && listingId && (
+          <section className="panel mt-5 p-5 sm:p-6" aria-labelledby="payment-heading">
+            <h2 id="payment-heading" className="text-xl font-bold">Pay the R5 listing fee</h2>
+            <p className="mb-4 mt-2 leading-7 text-muted">Make a bank transfer with these details, then upload the proof. Never share your PIN, password, or card details here.</p>
+            {instructions ? <PaymentDetails instructions={instructions} listingId={listingId} /> : (
+              <p role="alert" className="notice notice-caution">The payment account is not set up yet. Do not transfer money. Your listing is saved privately, and you can pay later from My listings.</p>
+            )}
+            <label className="label mt-5">Proof of payment
+              <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={chooseProof} />
+              <span className="hint">JPG, PNG, or PDF, up to 5MB. Hide unrelated transactions, but keep the amount, recipient, date, and reference readable.</span>
+            </label>
+            <button type="button" disabled={busy || !instructions || !proofFile} onClick={submitProof} className="btn btn-primary mt-5">{busy ? "Uploading..." : "Upload proof"}</button>
+          </section>
+        )}
+        {savedAsNew && <Link href="/listings" className="btn btn-secondary mt-5">Go to my listings</Link>}
       </main>
-      <Footer />
-    </div>
+    </PageShell>
   );
 }

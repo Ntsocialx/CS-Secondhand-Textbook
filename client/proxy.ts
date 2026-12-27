@@ -19,5 +19,7 @@ export const config = {
     "/books/:path*",
     "/seller/:path*",
     "/report/:path*",
+    "/exchange/:path*",
+    "/profile/:path*",
   ],
 };

@@ -2,95 +2,142 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useSession } from "next-auth/react";
+import { signOut, useSession } from "next-auth/react";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 const adminPortalUrl = process.env.NEXT_PUBLIC_ADMIN_APP_URL ?? "http://localhost:3001";
 
+const navigation = [
+  { label: "Browse", href: "/browse" },
+  { label: "Sell", href: "/sell" },
+  { label: "My Listings", href: "/listings" },
+  { label: "Exchanges", href: "/exchange" },
+];
+
 export function Logo() {
   return (
-    <Link href="/" className="flex items-center gap-3 text-[18px] font-extrabold tracking-tight text-[#142039]" aria-label="Campus Exchange home">
-      <Image
-        src="/campus-exchange-logo.jpg"
-        alt="Campus Exchange"
-        width={120}
-        height={60}
-        className="h-12 w-auto object-contain"
-        priority
-      />
-      <span className="hidden md:block font-black text-2xl">Campus Exchange</span>
+    <Link href="/" className="flex shrink-0 items-center gap-2 text-ink" aria-label="Campus Exchange home">
+      {/* The logo file carries a wide margin and its own wordmark, so show only the symbol. */}
+      <span className="relative block h-10 w-10 overflow-hidden" aria-hidden="true">
+        <Image src="/campus-exchange-logo.jpg" alt="" width={212} height={212} priority className="absolute -left-[33px] -top-[20px] h-[106px] w-[106px] max-w-none" />
+      </span>
+      <span className="condensed text-[22px] leading-none">Campus Exchange</span>
     </Link>
   );
 }
 
-export function Header({ active = "Home" }: { active?: string }) {
-  const { data: session } = useSession();
+export function Header({ active = "" }: { active?: string }) {
+  const { data: session, status } = useSession();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const signedIn = status === "authenticated";
+  const isAdmin = session?.user?.role === "ADMIN";
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    }
+    document.addEventListener("keydown", closeOnEscape);
+    return () => document.removeEventListener("keydown", closeOnEscape);
+  }, [menuOpen]);
+
+  const account = status === "loading" ? null : signedIn ? (
+    <>
+      <Link href="/profile" aria-current={active === "Profile" ? "page" : undefined} onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center font-semibold hover:text-action-dark">
+        {session?.user?.firstName ? `${session.user.firstName}’s profile` : "Profile"}
+      </Link>
+      <button type="button" onClick={() => void signOut({ callbackUrl: "/" })} className="btn btn-secondary">Sign out</button>
+    </>
+  ) : (
+    <>
+      <Link href="/login" onClick={() => setMenuOpen(false)} className="flex min-h-11 items-center font-semibold hover:text-action-dark">Sign in</Link>
+      <Link href="/register" onClick={() => setMenuOpen(false)} className="btn btn-primary">Create account</Link>
+    </>
+  );
 
   return (
-    <header className="border-b border-[#e4eaf2] bg-white sticky top-0 z-50">
-      <div className="mx-auto flex h-[64px] max-w-[1080px] items-center justify-between px-5">
+    <header className="sticky top-0 z-30 border-b border-line bg-white">
+      <div className="mx-auto flex h-16 max-w-[1160px] items-center gap-8 px-4 sm:px-6">
         <Logo />
-        <nav className="hidden items-center gap-7 text-[11px] font-medium text-[#64748b] lg:flex">
-          {["Home", "Browse", "Sell", "My Listings"].map((item) => (
-            <Link
-              key={item}
-              href={item === "Home" ? "/" : item === "Browse" ? "/browse" : item === "Sell" ? "/sell" : "/listings"}
-              className={`relative py-4 transition-colors hover:text-[#2161ee] ${active === item ? "font-bold text-[#2161ee] after:absolute after:bottom-0 after:left-0 after:right-0 after:h-0.5 after:bg-[#2161ee]" : ""}`}
-            >
-              {item}
+        <nav aria-label="Main" className="hidden items-stretch gap-6 self-stretch lg:flex">
+          {navigation.map((item) => (
+            <Link key={item.href} href={item.href} aria-current={active === item.label ? "page" : undefined} className="flex items-center border-b-[3px] border-transparent pt-[3px] font-medium hover:text-action-dark aria-[current=page]:border-action aria-[current=page]:font-semibold">
+              {item.label}
             </Link>
           ))}
-          {session?.user?.role === "ADMIN" && (
-            <Link href={adminPortalUrl} className="py-4 font-bold text-[#2864ed] hover:text-[#173fae]">Admin portal</Link>
-          )}
+          {isAdmin && <a href={adminPortalUrl} className="flex items-center font-medium hover:text-action-dark">Admin portal</a>}
         </nav>
-        <div className="flex items-center gap-4 text-[#64748b]">
-          {session?.user?.firstName ? (
-            <div className="flex items-center gap-3">
-              <span className="hidden sm:inline text-[10px] font-bold text-[#142039]">Welcome back, {session.user.firstName}!</span>
-              <Link href="/profile" className="text-[10px] font-bold text-[#2864ed] hover:underline">Edit Profile</Link>
-            </div>
-          ) : (
-            <Link href="/login" className="hidden text-[10px] font-bold text-[#2864ed] sm:block">Sign in</Link>
-          )}
-          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#e5eaf2] text-xs">♧</span>
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#b88956] text-[10px] font-bold text-white">
-            {session?.user?.firstName ? session.user.firstName[0].toUpperCase() : "T"}
-          </span>
-          <span className="text-[10px]">⌄</span>
-        </div>
+        <div className="ml-auto hidden items-center gap-5 lg:flex">{account}</div>
+        <button ref={menuButton} type="button" aria-expanded={menuOpen} aria-controls="phone-menu" onClick={() => setMenuOpen((open) => !open)} className="btn btn-secondary ml-auto lg:hidden">
+          {menuOpen ? "Close" : "Menu"}
+        </button>
       </div>
+      {menuOpen && (
+        <div id="phone-menu" className="max-h-[calc(100dvh-4rem)] overflow-y-auto border-t border-line bg-white px-4 pb-5 sm:px-6 lg:hidden">
+          <nav aria-label="Main">
+            {navigation.map((item) => (
+              <Link key={item.href} href={item.href} onClick={() => setMenuOpen(false)} aria-current={active === item.label ? "page" : undefined} className="flex min-h-12 items-center border-b border-line text-lg font-medium aria-[current=page]:font-bold aria-[current=page]:text-action-dark">
+                {item.label}
+              </Link>
+            ))}
+            {isAdmin && <a href={adminPortalUrl} className="flex min-h-12 items-center border-b border-line text-lg font-medium">Admin portal</a>}
+          </nav>
+          <div className="mt-4 flex items-center justify-between gap-4">{account}</div>
+        </div>
+      )}
     </header>
   );
 }
 
 export function Footer() {
-  return <footer className="mt-auto border-t border-[#e5eaf2] bg-white"><div className="mx-auto flex max-w-[1080px] flex-wrap justify-between gap-10 px-5 py-10 text-[10px] text-[#64748b]"><div><Logo /><p className="mt-3 max-w-[290px] leading-4">Copyright © 2026. All rights reserved. Buy and sell secondhand textbooks directly on your campus.</p></div><div className="grid grid-cols-3 gap-10"><div><b className="text-[#142039]">Company</b><p className="mt-3 space-y-2">Blog<br />Community</p></div><div><b className="text-[#142039]">Product</b><p className="mt-3 space-y-2">Browse<br />Sell</p></div><div><b className="text-[#142039]">Resources</b><p className="mt-3 space-y-2">Safety Guidelines<br />Support</p></div></div></div></footer>;
+  return (
+    <footer className="mt-auto border-t border-line bg-white">
+      <div className="mx-auto flex max-w-[1160px] flex-wrap items-start justify-between gap-6 px-4 py-8 sm:px-6">
+        <div>
+          <Logo />
+          <p className="mt-3 max-w-[44ch] text-[15px] leading-6 text-muted">Secondhand books, passed between TUT students in person on campus.</p>
+        </div>
+        <nav aria-label="Footer" className="flex flex-wrap gap-x-6">
+          <Link href="/browse" className="flex min-h-11 items-center font-medium hover:underline">Browse</Link>
+          <Link href="/sell" className="flex min-h-11 items-center font-medium hover:underline">Sell</Link>
+          <Link href="/policies" className="flex min-h-11 items-center font-medium hover:underline">Marketplace rules</Link>
+        </nav>
+      </div>
+    </footer>
+  );
 }
 
-export function BookCover({ book, large = false }: { book: { shortTitle: string; color: string; accent: string; image?: string }; large?: boolean }) {
+export function PageShell({ active, children }: { active?: string; children: ReactNode }) {
   return (
-    <div className={`relative flex ${large ? "h-full min-h-[460px]" : "h-full min-h-[155px]"} items-center justify-center overflow-hidden bg-gradient-to-br ${book.color} p-4 text-center text-white`}>
-      {book.image ? (
-        <Image src={book.image} alt={`${book.shortTitle} textbook cover`} fill sizes={large ? "(max-width: 1024px) 100vw, 365px" : "231px"} className="object-cover" />
-      ) : (
-        <>
-          <Image
-            src="https://images.unsplash.com/photo-1521587760476-6c12a4b040da?q=80&w=400&auto=format&fit=crop"
-            alt="Textbook placeholder"
-            fill
-            className="object-cover opacity-30"
-          />
-          <div className="absolute inset-0 opacity-40" style={{ backgroundImage: `linear-gradient(135deg, transparent 45%, ${book.accent} 46%, transparent 48%), linear-gradient(25deg, transparent 65%, ${book.accent} 66%, transparent 68%)` }} />
-          <div className="relative">
-            <p className={`${large ? "text-5xl" : "text-2xl"} font-black leading-none tracking-tight`}>{book.shortTitle}</p>
-            <p className="mt-2 text-[8px] uppercase tracking-[0.2em] opacity-80">Principles and practice</p>
-          </div>
-        </>
-      )}
+    <div className="flex min-h-screen flex-col">
+      <Header active={active} />
+      {children}
+      <Footer />
     </div>
   );
 }
 
-export function BookCard({ book }: { book: import("@/lib/marketplace").Book }) {
-  return <Link href={`/books/${book.id}`} className="overflow-hidden rounded-xl border border-[#dce4ef] bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"><div className="relative h-[155px]"><BookCover book={book} /><span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-white text-sm text-[#73839b]">♡</span></div><div className="border-t border-[#e5eaf1] p-3"><div className="flex items-center justify-between"><span className="rounded bg-[#edf4ff] px-1.5 py-1 text-[9px] font-bold text-[#2463ed]">{book.course}</span><span className="rounded border border-[#e2e8f0] px-1.5 py-1 text-[9px] text-[#65758b]">{book.condition}</span></div><h3 className="mt-2 min-h-[30px] text-[12px] font-bold leading-4 text-[#172139]">{book.title}</h3><p className="mt-2 text-[10px] text-[#718198]">⌖ {book.campus}</p></div><div className="flex items-center justify-between border-t border-[#e5eaf1] px-3 py-3"><b className="text-sm">R {book.price}</b><span className="rounded bg-[#e2f7ed] px-2 py-1 text-[9px] font-bold text-[#13a66d]">● Available</span></div></Link>;
+/** Narrow page used for sign-in, registration, and password recovery. */
+export function AccountShell({ backHref, backLabel, children }: { backHref: string; backLabel: string; children: ReactNode }) {
+  return (
+    <div className="flex min-h-screen flex-col">
+      <header className="border-b border-line bg-white">
+        <div className="mx-auto flex h-16 max-w-[1160px] items-center justify-between gap-4 px-4 sm:px-6">
+          <Logo />
+          <Link href={backHref} className="link text-[15px]">{backLabel}</Link>
+        </div>
+      </header>
+      <main className="flex flex-1 justify-center px-4 py-8 sm:px-6 sm:py-14">
+        <div className="w-full max-w-[480px]">{children}</div>
+      </main>
+    </div>
+  );
+}
+
+export function PageStatus({ children }: { children: ReactNode }) {
+  return <main className="flex min-h-screen items-center justify-center px-4 text-muted"><p role="status">{children}</p></main>;
 }
