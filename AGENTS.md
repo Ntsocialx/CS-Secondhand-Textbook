@@ -92,7 +92,8 @@ Required before saving:
 - Report: authenticated reporter identity (derived from the access token), category,
   description, one target listing/user, timestamp — reporter must never be exposed publicly.
 - Consent: version + timestamp recorded at registration/login; contact-display consent is
-  separate and optional.
+  separate and optional, chosen at registration, changed only from Profile, and never altered
+  by sign-in.
 
 ## 6. API contracts
 
@@ -141,6 +142,11 @@ Implemented listing/payment/review routes:
 
 Keep these contracts synchronized with the Express implementation. Other existing APIs
 include auth, analytics, reports, and exchanges.
+
+Profile contracts:
+- `GET /api/users/me` — authenticated owner's profile, including contact-display consent.
+- `PATCH /api/users/me` — owner updates profile fields and, optionally, the boolean
+  `displayContactDetails` choice.
 
 Password recovery contracts:
 - `POST /api/auth/password-reset/request` — public; accepts a student email and returns
