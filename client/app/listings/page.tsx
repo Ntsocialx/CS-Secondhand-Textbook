@@ -4,29 +4,15 @@ import Link from "next/link";
 import Image from "next/image";
 import { ChangeEvent, useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import { Header, Footer } from "@/components/MarketplaceChrome";
+import { BookSpine } from "@/components/ListingCard";
+import { PageShell } from "@/components/MarketplaceChrome";
+import { PaymentDetails, type PaymentInstructions } from "@/components/PaymentDetails";
 import { fetchJson, withBearer } from "@/lib/api";
-import type { Listing } from "@/lib/listings";
+import { campusLabel } from "@/lib/campuses";
+import { isAcceptedProof, readFileAsDataUrl } from "@/lib/files";
+import { priceLabel, type Listing } from "@/lib/listings";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
-
-type PaymentInstructions = {
-  fee: string;
-  periodDays: number;
-  accountHolder: string;
-  bank: string;
-  accountNumber: string;
-  accountType: string;
-};
-
-function fileToDataUrl(file: File) {
-  return new Promise<string>((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Unable to read that file."));
-    reader.onerror = () => reject(new Error("Unable to read that file."));
-    reader.readAsDataURL(file);
-  });
-}
 
 export default function Listings() {
   const { data: session } = useSession();
@@ -37,6 +23,7 @@ export default function Listings() {
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmSoldId, setConfirmSoldId] = useState<string | null>(null);
   const token = session?.user.accessToken;
 
   const loadListings = useCallback(async () => {
@@ -70,7 +57,7 @@ export default function Listings() {
     setBusyId(id);
     setMessage("");
     try {
-      const dataUrl = await fileToDataUrl(file);
+      const dataUrl = await readFileAsDataUrl(file);
       await fetchJson(`${apiUrl}/api/listings/${id}/payment-proof`, withBearer(token, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -92,7 +79,7 @@ export default function Listings() {
     setMessage("");
     try {
       await fetchJson(`${apiUrl}/api/listings/${id}/renew`, withBearer(token, { method: "POST" }));
-      setMessage("Renewal started. Transfer R5 using the payment instructions and upload new proof below.");
+      setMessage("Renewal started. Transfer R5 using the payment details below, then upload your new proof.");
       await loadListings();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to renew the listing.");
@@ -104,8 +91,11 @@ export default function Listings() {
   async function markSold(id: string) {
     if (!token) return;
     setBusyId(id);
+    setMessage("");
     try {
       await fetchJson(`${apiUrl}/api/listings/${id}/sold`, withBearer(token, { method: "POST" }));
+      setConfirmSoldId(null);
+      setMessage("Marked as sold. The book no longer appears in Browse.");
       await loadListings();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Unable to update the listing.");
@@ -116,7 +106,7 @@ export default function Listings() {
 
   function chooseProof(id: string, event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
-    if (file && (!["image/jpeg", "image/png", "application/pdf"].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+    if (file && !isAcceptedProof(file)) {
       setProofs((current) => ({ ...current, [id]: undefined }));
       setMessage("Choose a JPEG, PNG, or PDF payment proof up to 5MB.");
       event.target.value = "";
@@ -126,74 +116,107 @@ export default function Listings() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]">
-      <Header active="My Listings" />
-      <main className="mx-auto w-full max-w-[1080px] flex-1 px-5 py-10">
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div><h1 className="text-2xl font-extrabold">My Listings</h1><p className="mt-1 text-xs text-[#718198]">Track payment, review, and 30-day listing status.</p></div>
-          <Link href="/sell" className="rounded-lg bg-[#2864ed] px-4 py-3 text-[11px] font-bold text-white">＋ List a book · R5 / 30 days</Link>
+    <PageShell active="My Listings">
+      <main className="mx-auto w-full max-w-[860px] flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <h1 className="text-3xl font-bold">My listings</h1>
+          <Link href="/sell" className="btn btn-primary">List a book</Link>
         </div>
-        {message && <p role="status" className="mt-5 rounded-lg bg-[#edf4ff] p-3 text-xs font-bold text-[#244f9e]">{message}</p>}
-        {instructionsError && <p role="alert" className="mt-4 rounded-lg bg-[#fff0bf] p-3 text-xs text-[#895200]">{instructionsError}</p>}
-        {loading ? <p className="mt-7 text-sm text-[#718198]">Loading your listings...</p> : listings.length === 0 ? (
-          <div className="mt-7 rounded-xl border border-dashed border-[#cbd6e4] bg-white p-12 text-center text-sm text-[#718198]">You have not submitted a listing yet.</div>
+        {message && <p role="status" className="notice mt-5">{message}</p>}
+        {instructionsError && <p role="alert" className="notice notice-caution mt-4">{instructionsError}</p>}
+        {loading ? <p role="status" className="mt-8 text-muted">Loading your listings...</p> : listings.length === 0 ? (
+          <div className="panel mt-6 p-6 sm:p-8">
+            <h2 className="text-lg font-bold">You have no listings</h2>
+            <p className="mt-1 text-muted">Add a book and follow its payment and review here.</p>
+          </div>
         ) : (
-          <div className="mt-7 space-y-4">
+          <ul className="mt-6 space-y-5">
             {listings.map((listing) => {
               const canUploadProof = listing.status === "PENDING_PAYMENT" && ["DUE", "REJECTED"].includes(listing.paymentStatus ?? "");
+              const busy = busyId === listing.id;
+              const reviewNote = listing.paymentReviewReason || listing.moderationReviewReason;
               return (
-                <article key={listing.id} className="rounded-xl border border-[#dce4ee] bg-white p-4 shadow-sm sm:p-5">
-                  <div className="flex gap-4">
-                    <div className="h-24 w-[72px] shrink-0 overflow-hidden rounded-lg bg-[#edf4ff]">
-                      {listing.imageUrl ? <Image src={listing.imageUrl} alt={`${listing.title} book cover`} width={72} height={96} unoptimized className="h-full w-full object-cover" /> : <div className="flex h-full items-center justify-center px-1 text-center text-[9px] text-[#718198]">No photo</div>}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded bg-[#edf4ff] px-2 py-1 text-[9px] font-bold text-[#2864ed]">{listing.courseCode}</span>
-                        <span className="rounded bg-slate-100 px-2 py-1 text-[9px] font-bold text-[#43536d]">{statusLabel(listing)}</span>
+                <li key={listing.id} className="panel flex overflow-hidden">
+                  <div className="w-12 shrink-0 sm:w-14"><BookSpine listing={listing} /></div>
+                  <div className="min-w-0 flex-1 p-4 sm:p-5">
+                    <div className="flex gap-4">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-[15px] font-semibold text-muted">{statusLabel(listing)}</p>
+                        <h2 className="mt-1 text-lg font-bold leading-snug">{listing.title}</h2>
+                        <p className="mt-1 text-[15px] text-muted">{listing.condition}, {campusLabel(listing.campus)}</p>
+                        <p className="condensed mt-2 text-2xl leading-none">{priceLabel(listing)}</p>
+                        {listing.expiresAt && listing.status === "ACTIVE" && <p className="mt-2 text-[15px] text-muted">Listed until {new Date(listing.expiresAt).toLocaleDateString()}</p>}
                       </div>
-                      <h2 className="mt-2 text-sm font-bold">{listing.title}</h2>
-                      <p className="mt-1 text-[10px] text-[#718198]">{listing.isTrade ? "Exchange" : `R ${listing.price}`} · {listing.condition} · {listing.campus}</p>
-                      {listing.expiresAt && listing.status === "ACTIVE" && <p className="mt-1 text-[10px] text-[#718198]">Expires {new Date(listing.expiresAt).toLocaleDateString()}</p>}
-                      {(listing.paymentReviewReason || listing.moderationReviewReason) && <p className="mt-3 rounded-md bg-[#fff0bf] p-2 text-[11px] text-[#895200]"><strong>Review note:</strong> {listing.paymentReviewReason || listing.moderationReviewReason}</p>}
-                      {listing.status === "REJECTED" && <Link href={`/sell?listing=${listing.id}`} className="mt-3 inline-flex rounded-md border border-[#cbd8eb] px-3 py-2 text-[10px] font-bold text-[#2161ee]">Edit and resubmit</Link>}
+                      {listing.imageUrl && <Image src={listing.imageUrl} alt="" width={84} height={112} unoptimized className="h-28 w-[84px] shrink-0 rounded object-cover" />}
                     </div>
-                    <div className="hidden text-right sm:block"><b className="text-base">{listing.isTrade ? "Exchange" : `R ${listing.price}`}</b></div>
+
+                    <ListingProgress listing={listing} />
+
+                    {reviewNote && <p className="notice notice-caution mt-4"><b>Review note:</b> {reviewNote}</p>}
+                    {listing.status === "REJECTED" && <Link href={`/sell?listing=${listing.id}`} className="btn btn-primary mt-4">Edit and resubmit</Link>}
+
+                    {canUploadProof && (
+                      <div className="mt-5 border-t border-line pt-5">
+                        <h3 className="text-lg font-bold">Pay the listing fee</h3>
+                        <p className="mb-4 mt-1 leading-6 text-muted">Pay by bank transfer, then upload the proof here.</p>
+                        {instructions && <PaymentDetails instructions={instructions} listingId={listing.id} />}
+                        <label className="label mt-4">Proof of payment
+                          <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(event: ChangeEvent<HTMLInputElement>) => chooseProof(listing.id, event)} />
+                          <span className="hint">JPG, PNG, or PDF, up to 5MB. Hide unrelated transactions, but keep the amount, recipient, date, and reference readable.</span>
+                        </label>
+                        <button type="button" disabled={!instructions || !proofs[listing.id] || busy} onClick={() => void uploadProof(listing.id)} className="btn btn-primary mt-4">{busy ? "Uploading..." : "Upload proof"}</button>
+                      </div>
+                    )}
+                    {listing.status === "EXPIRED" && <button type="button" disabled={busy} onClick={() => void renewListing(listing.id)} className="btn btn-primary mt-4">{busy ? "Starting..." : "Renew for R5 for 30 days"}</button>}
+                    {listing.status === "ACTIVE" && (confirmSoldId === listing.id ? (
+                      <div role="group" aria-label={`Mark ${listing.title} as sold`} className="notice notice-caution mt-4">
+                        <p><b>Mark this book as sold?</b> It leaves Browse, pending exchange requests are declined, and this cannot be undone.</p>
+                        <div className="mt-3 flex flex-wrap gap-3">
+                          <button type="button" autoFocus disabled={busy} onClick={() => setConfirmSoldId(null)} className="btn btn-secondary">Keep it listed</button>
+                          <button type="button" disabled={busy} onClick={() => void markSold(listing.id)} className="btn btn-primary">{busy ? "Saving..." : "Yes, mark as sold"}</button>
+                        </div>
+                      </div>
+                    ) : <button type="button" disabled={busy} onClick={() => setConfirmSoldId(listing.id)} className="btn btn-secondary mt-4">Mark as sold</button>)}
                   </div>
-                  {canUploadProof && (
-                    <div className="mt-4 rounded-lg bg-[#f8fbff] p-4">
-                      {instructions && <div className="grid gap-2 text-[11px] sm:grid-cols-2">
-                        <p><span className="text-[#718198]">Pay R{instructions.fee} to:</span> <strong>{instructions.accountHolder}</strong></p>
-                        <p><span className="text-[#718198]">Bank:</span> <strong>{instructions.bank}</strong></p>
-                        <p><span className="text-[#718198]">Account:</span> <strong>{instructions.accountNumber} · {instructions.accountType}</strong></p>
-                        <p><span className="text-[#718198]">Reference:</span> <strong>CE-{listing.id}</strong></p>
-                      </div>}
-                      <label className="mt-3 block text-[11px] font-bold">Upload proof of payment (JPG, PNG, or PDF; max 5MB)
-                        <input type="file" accept="image/jpeg,image/png,application/pdf" onChange={(event: ChangeEvent<HTMLInputElement>) => chooseProof(listing.id, event)} className="mt-2 block w-full rounded-lg border border-dashed border-[#2864ed] bg-white p-3 text-xs" />
-                      </label>
-                      <button type="button" disabled={!instructions || !proofs[listing.id] || busyId === listing.id} onClick={() => void uploadProof(listing.id)} className="mt-3 rounded-md bg-[#2864ed] px-4 py-2 text-[10px] font-bold text-white disabled:opacity-50">{busyId === listing.id ? "Uploading..." : "Upload proof"}</button>
-                    </div>
-                  )}
-                  {listing.status === "EXPIRED" && <button type="button" disabled={busyId === listing.id} onClick={() => void renewListing(listing.id)} className="mt-4 rounded-md bg-[#2864ed] px-4 py-2 text-[10px] font-bold text-white disabled:opacity-50">{busyId === listing.id ? "Starting..." : "Renew for R5 / 30 days"}</button>}
-                  {listing.status === "ACTIVE" && <button type="button" disabled={busyId === listing.id} onClick={() => void markSold(listing.id)} className="mt-4 rounded-md bg-[#e2f7ed] px-4 py-2 text-[10px] font-bold text-[#137b53] disabled:opacity-50">Mark as sold</button>}
-                </article>
+                </li>
               );
             })}
-          </div>
+          </ul>
         )}
       </main>
-      <Footer />
-    </div>
+    </PageShell>
+  );
+}
+
+const progressSteps = ["Pay R5 and send proof", "Payment check", "Book review"];
+const currentStep: Partial<Record<Listing["status"], number>> = {
+  PENDING_PAYMENT: 0,
+  PENDING_PAYMENT_REVIEW: 1,
+  PENDING_CONTENT_REVIEW: 2,
+};
+
+/** Shown only while a listing is moving towards publication. */
+function ListingProgress({ listing }: { listing: Listing }) {
+  const current = currentStep[listing.status];
+  if (current === undefined) return null;
+  return (
+    <ol aria-label="Steps before your book appears in Browse" className="mt-4 grid grid-cols-3 gap-2">
+      {progressSteps.map((step, index) => (
+        <li key={step} aria-current={index === current ? "step" : undefined} className={`border-t-4 pt-2 text-sm leading-snug ${index < current ? "border-available" : index === current ? "border-action font-bold" : "border-line text-muted"}`}>
+          {step}<span className="sr-only">{index < current ? " (done)" : index > current ? " (not started)" : ""}</span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
 function statusLabel(listing: Listing) {
-  if (listing.status === "ACTIVE") return "Approved · Active";
+  if (listing.status === "ACTIVE") return "Live in Browse";
   if (listing.status === "SOLD") return "Sold";
   if (listing.status === "EXPIRED") return "Expired";
-  if (listing.status === "PENDING_PAYMENT_REVIEW") return "Payment under review";
-  if (listing.status === "PENDING_CONTENT_REVIEW") return "Content under review";
-  if (listing.status === "PENDING_PAYMENT") return listing.paymentStatus === "REJECTED" ? "Payment proof needs attention" : "Payment required";
-  if (listing.status === "REJECTED") return "Changes required";
-  return listing.status;
+  if (listing.status === "PENDING_PAYMENT_REVIEW") return "We are checking your payment";
+  if (listing.status === "PENDING_CONTENT_REVIEW") return "We are reviewing your book";
+  if (listing.status === "PENDING_PAYMENT") return listing.paymentStatus === "REJECTED" ? "Payment proof needs attention" : "Payment needed";
+  if (listing.status === "REJECTED") return "Changes needed";
+  return "Withdrawn";
 }

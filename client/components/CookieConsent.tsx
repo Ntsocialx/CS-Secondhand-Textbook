@@ -21,17 +21,17 @@ export function CookieConsent() {
 
   if (!visible) return null;
   return (
-    <div className="fixed inset-x-4 bottom-4 z-40 mx-auto flex max-w-[760px] flex-col gap-4 rounded-xl border border-[#dce4ee] bg-white p-4 shadow-xl sm:flex-row sm:items-center">
+    <section aria-label="Cookie choice" className="fixed inset-x-3 bottom-3 z-40 mx-auto flex max-w-[860px] flex-col gap-4 rounded-md border border-ink bg-white p-4 shadow-[0_8px_30px_rgba(31,54,80,0.22)] sm:p-5 md:flex-row md:items-center">
       <div className="flex-1">
-        <p className="text-xs font-bold text-[#142039]">We use cookies responsibly</p>
-        <p className="mt-1 text-[10px] leading-4 text-[#718198]">
+        <p className="font-bold">Choose your cookies</p>
+        <p className="mt-1 text-[15px] leading-6 text-muted">
           Essential cookies keep you signed in and remember your preferences. Optional analytics cookies help us improve the campus book marketplace. We never sell personal information.
         </p>
       </div>
-      <div className="flex shrink-0 gap-2">
-        <button type="button" onClick={() => choose("essential")} className="rounded-lg border border-[#dce4ee] px-3 py-2 text-[10px] font-bold text-[#64748b]">Essential only</button>
-        <button type="button" onClick={() => choose("accepted")} className="rounded-lg bg-[#2864ed] px-3 py-2 text-[10px] font-bold text-white">Accept cookies</button>
+      <div className="flex shrink-0 flex-wrap gap-3">
+        <button type="button" onClick={() => choose("essential")} className="btn btn-secondary">Essential only</button>
+        <button type="button" onClick={() => choose("accepted")} className="btn btn-secondary">Accept all</button>
       </div>
-    </div>
+    </section>
   );
 }

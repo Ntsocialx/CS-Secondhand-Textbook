@@ -53,20 +53,19 @@ export function ResetPasswordForm() {
   }
 
   return (
-    <section className="w-full max-w-[420px] rounded-2xl border border-[#dce4ee] bg-white p-7 shadow-sm">
-      <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#2864ed]">Account recovery</p>
-      <h1 className="mt-3 text-2xl font-extrabold">Choose a new password</h1>
-      <p className="mt-2 text-xs leading-5 text-[#718198]">Reset links expire after 30 minutes and can be used once.</p>
-      <form onSubmit={submit} className="mt-5 space-y-4">
+    <section>
+      <h1 className="text-3xl font-bold">Choose a new password</h1>
+      <p className="mt-2 leading-7 text-muted">Reset links expire after 30 minutes and can be used once.</p>
+      <form onSubmit={submit} className="panel mt-6 space-y-5 p-5 sm:p-6">
         <label className="label">New password
           <input required minLength={8} maxLength={128} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" />
         </label>
         <label className="label">Confirm new password
           <input required minLength={8} maxLength={128} type="password" autoComplete="new-password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Enter it again" />
         </label>
-        {error && <p role="alert" className="rounded-lg bg-[#fff0bf] p-3 text-xs font-bold text-[#895200]">{error}</p>}
-        {message && <p role="status" className="rounded-lg bg-[#e2f7ed] p-3 text-xs leading-5 text-[#137b53]">{message}</p>}
-        {message ? <Link href="/login" className="block text-center text-xs font-bold text-[#2864ed]">Return to sign in</Link> : <button disabled={busy} className="w-full rounded-lg bg-[#2864ed] px-4 py-3 text-xs font-bold text-white disabled:opacity-50">{busy ? "Updating..." : "Update password"}</button>}
+        {error && <p role="alert" className="notice notice-caution">{error}</p>}
+        {message && <p role="status" className="notice notice-success">{message}</p>}
+        {message ? <Link href="/login" className="btn btn-primary w-full">Sign in</Link> : <button disabled={busy} className="btn btn-primary w-full">{busy ? "Updating..." : "Update password"}</button>}
       </form>
     </section>
   );

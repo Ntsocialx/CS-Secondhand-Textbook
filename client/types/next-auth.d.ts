@@ -7,12 +7,14 @@ declare module "next-auth" {
       id: string;
       role: "STUDENT" | "ADMIN";
       accessToken?: string;
+      firstName?: string | null;
     } & Session["user"];
   }
 
   interface User {
     role: "STUDENT" | "ADMIN";
     accessToken: string;
+    firstName?: string | null;
   }
 }
 
@@ -20,5 +22,6 @@ declare module "next-auth/jwt" {
   interface JWT {
     role?: "STUDENT" | "ADMIN";
     accessToken?: string;
+    firstName?: string | null;
   }
 }

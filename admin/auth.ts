@@ -35,7 +35,6 @@ export const authOptions: NextAuthOptions = {
             consent: {
               accepted: credentials.consent === "true",
               version: "1.0",
-              displayContactDetails: false,
             },
           }),
           cache: "no-store",

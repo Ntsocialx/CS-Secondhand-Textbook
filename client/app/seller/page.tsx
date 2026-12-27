@@ -4,14 +4,17 @@ import Link from "next/link";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Header, Footer } from "@/components/MarketplaceChrome";
+import { BookSpine } from "@/components/ListingCard";
+import { PageShell, PageStatus } from "@/components/MarketplaceChrome";
+import { SafetyNote } from "@/components/SafetyNote";
 import { fetchJson, withBearer } from "@/lib/api";
-import type { Listing } from "@/lib/listings";
+import { campusLabel } from "@/lib/campuses";
+import { priceLabel, type Listing } from "@/lib/listings";
 
 const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:5000";
 
 export default function Seller() {
-  return <Suspense fallback={<main className="p-8 text-sm text-[#718198]">Loading seller details...</main>}><SellerContact /></Suspense>;
+  return <Suspense fallback={<PageStatus>Loading seller details...</PageStatus>}><SellerContact /></Suspense>;
 }
 
 function SellerContact() {
@@ -42,6 +45,8 @@ function SellerContact() {
     ? `https://wa.me/${normalizedWhatsAppPhone}?text=${encodeURIComponent(`Hi ${sellerName}, I am interested in getting your listed book ${listing?.title ?? "book"}`)}`
     : "";
 
+  const hasWhatsApp = /^\d{8,15}$/.test(normalizedWhatsAppPhone);
+
   useEffect(() => {
     if (!session?.user.accessToken || !listingId) return;
     fetchJson<{ listing: Listing }>(`${apiUrl}/api/listings/${listingId}`, withBearer(session.user.accessToken))
@@ -68,7 +73,7 @@ function SellerContact() {
           ? `27${phone.slice(1)}`
           : phone;
       if (!whatsappWindow) {
-        setContactNotice("Your browser blocked the WhatsApp window. Use the link below to continue.");
+        setContactNotice("Your browser blocked the WhatsApp window. Use the button below to continue.");
       } else if (!/^\d{8,15}$/.test(normalizedPhone)) {
         whatsappWindow.close();
         setContactNotice("The seller has no valid WhatsApp number. Their email is shown below.");
@@ -85,27 +90,75 @@ function SellerContact() {
     }
   }
 
-  if (sessionStatus === "loading" || (listingId && loading)) return <div className="flex min-h-screen items-center justify-center bg-[#f7f9fc] text-xs text-[#718198]">Loading...</div>;
-  if (!listingId) return <main className="p-10 text-center"><p>Listing not found.</p><Link href="/browse" className="mt-4 inline-block text-[#2864ed]">Back to Browse</Link></main>;
+  if (sessionStatus === "loading" || (listingId && session && loading)) return <PageStatus>Loading seller details...</PageStatus>;
+  if (!listingId) return <Unavailable title="No listing selected" detail="Open a book first, then choose Contact seller." />;
   if (!session) {
-    return <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]"><Header active="Browse" /><main className="flex flex-1 items-center justify-center px-5"><div className="max-w-md rounded-2xl border border-[#dce4ee] bg-white p-8 text-center shadow-sm"><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#2864ed]">Student access required</p><h1 className="mt-3 text-2xl font-extrabold">Log in to contact this seller</h1><p className="mt-3 text-sm text-[#60728d]">Only verified TUT students can reveal seller contact details and start a WhatsApp conversation.</p><Link href={`/login?callbackUrl=${encodeURIComponent(`/seller?listing=${listingId}`)}`} className="mt-6 inline-flex rounded-lg bg-[#2864ed] px-6 py-3 text-xs font-bold text-white">Sign in to continue</Link></div></main><Footer /></div>;
+    return (
+      <PageShell active="Browse">
+        <main className="mx-auto w-full max-w-[640px] flex-1 px-4 py-12 sm:px-6">
+          <h1 className="text-3xl font-bold">Sign in to contact this seller</h1>
+          <p className="mt-3 leading-7 text-muted">Only verified TUT students can see a seller’s contact details.</p>
+          <Link href={`/login?callbackUrl=${encodeURIComponent(`/seller?listing=${listingId}`)}`} className="btn btn-primary mt-6">Sign in</Link>
+        </main>
+      </PageShell>
+    );
   }
-  if (error || !listing) return <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]"><Header active="Browse" /><main className="flex flex-1 items-center justify-center"><div className="text-center"><p className="text-sm font-bold">{error || "Seller not found."}</p><Link href="/browse" className="mt-4 inline-block text-xs text-[#2864ed]">Back to Browse</Link></div></main><Footer /></div>;
+  if (!listing) return <Unavailable title={error || "Listing not found"} detail="It may have been sold, expired, or taken down." />;
 
-  return <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]"><Header active="Browse" /><main className="flex-1 px-5 py-14"><Link href={`/books/${listing.id}`} className="mx-auto block max-w-[570px] text-[11px] text-[#2161ee]">← &nbsp;Back to Listing Details</Link><section className="mx-auto mt-6 max-w-[360px] rounded-2xl border border-[#dce4ee] bg-white p-7 text-center shadow-sm"><div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#b88956] text-xl font-bold text-white" aria-hidden="true">S</div><h1 className="mt-3 text-lg font-extrabold">Seller</h1><p className="text-[10px] text-[#718198]">Verified Campus Student</p><hr className="my-4 border-[#e2e8f0]" /><div className="space-y-3 text-left text-[10px]"><p>📍 <b className="ml-2 block text-[9px] uppercase text-[#718198]">Campus</b><span className="ml-7">{listing.campus}</span></p><p>▣ <b className="ml-2 block text-[9px] uppercase text-[#718198]">Course Code</b><span className="ml-7">{listing.courseCode}</span></p></div><hr className="my-4 border-[#e2e8f0]" /><h2 className="text-left text-[11px] font-bold">Direct Contact Details</h2><div className="mt-3 space-y-2 text-left text-xs font-bold">
-    {contact ? (
-      <>
-        <div className="rounded-lg border bg-[#f8fafc] px-3 py-3">✉ &nbsp; {contact.email}</div>
-        {contact.phone && <div className="rounded-lg border bg-[#f8fafc] px-3 py-3">♧ &nbsp; {contact.phone}</div>}
-      </>
-    ) : (
-      <>
-        <label className="flex items-start gap-2 rounded-lg bg-[#f8fafc] p-3 text-left text-[10px] font-normal leading-4 text-[#43536d]">
-          <input type="checkbox" checked={contactConsent} onChange={(event) => setContactConsent(event.target.checked)} className="mt-0.5" />
-          <span>I agree to reveal this seller’s contact details for this listing and continue to WhatsApp.</span>
-        </label>
-        <button onClick={revealContact} disabled={busy || !contactConsent} className="w-full rounded-lg bg-[#2864ed] py-3 text-[10px] font-bold text-white disabled:opacity-50">{busy ? "Opening WhatsApp..." : "Contact Seller on WhatsApp"}</button>
-      </>
-    )}
-  </div>{error && <p role="alert" className="mt-4 text-[10px] font-bold text-[#e45757]">{error}</p>}{contactNotice && <p role="status" className="mt-4 text-[10px] font-bold text-[#895200]">{contactNotice}</p>}{contactNotice && contact && <a href={whatsAppUrl || `mailto:${contact.email}`} target="_blank" rel="noreferrer noopener" className="mt-3 inline-flex w-full items-center justify-center rounded-lg bg-[#25d366] px-4 py-3 text-[10px] font-bold text-white">{whatsAppUrl ? "Continue to WhatsApp" : "Email Seller"}</a>}<div className="mt-4 rounded-lg bg-[#fff0bf] p-3 text-left text-[10px] leading-4 text-[#b26209]"><b>ⓘ &nbsp; Safety Reminder</b><br /><span className="ml-5">Meet in a public campus area during daylight and inspect the book before agreeing to a sale or exchange.</span></div>  </section><Link href={`/report?listing=${listing.id}`} className="mx-auto mt-4 block max-w-[360px] text-center text-[10px] font-bold text-[#e45757]">⚑ Report this listing or user</Link></main><Footer /></div>;
+  return (
+    <PageShell active="Browse">
+      <main className="mx-auto w-full max-w-[640px] flex-1 px-4 py-6 sm:px-6 sm:py-8">
+        <Link href={`/books/${listing.id}`} className="link">Back to the book</Link>
+        <h1 className="mt-5 text-3xl font-bold">Contact the seller</h1>
+        <div className="panel mt-5 flex min-h-24 overflow-hidden">
+          <div className="w-14 shrink-0"><BookSpine listing={listing} /></div>
+          <div className="min-w-0 p-4">
+            <p className="font-semibold">{listing.title}</p>
+            <p className="mt-1 text-[15px] text-muted">{campusLabel(listing.campus)}</p>
+            <p className="condensed mt-2 text-xl">{priceLabel(listing)}</p>
+          </div>
+        </div>
+
+        <section className="panel mt-4 p-5 sm:p-6" aria-live="polite">
+          {contact ? (
+            <>
+              <h2 className="text-xl font-bold">{sellerName}</h2>
+              <dl className="mt-4 space-y-3">
+                <div><dt className="text-[15px] text-muted">Email</dt><dd className="break-all font-semibold"><a href={`mailto:${contact.email}`} className="link">{contact.email}</a></dd></div>
+                {contact.phone && <div><dt className="text-[15px] text-muted">Phone or WhatsApp</dt><dd className="font-semibold"><a href={`tel:${contact.phone}`} className="link">{contact.phone}</a></dd></div>}
+              </dl>
+            </>
+          ) : (
+            <>
+              <h2 className="text-xl font-bold">See contact details</h2>
+              <p className="mt-2 leading-7 text-muted">WhatsApp opens in a new tab with a message ready to send. If the seller has no WhatsApp number, you will see their email instead. Each reveal is recorded.</p>
+              <label className="check mt-4">
+                <input type="checkbox" checked={contactConsent} onChange={(event) => setContactConsent(event.target.checked)} />
+                <span>I agree to reveal this seller’s contact details for this listing and continue to WhatsApp.</span>
+              </label>
+              <button type="button" onClick={revealContact} disabled={busy || !contactConsent} className="btn btn-primary mt-5 w-full">{busy ? "Opening WhatsApp..." : "Contact seller on WhatsApp"}</button>
+            </>
+          )}
+          {error && <p role="alert" className="notice notice-caution mt-4">{error}</p>}
+          {contactNotice && <p role="status" className="notice mt-4">{contactNotice}</p>}
+          {contact && <a href={hasWhatsApp ? whatsAppUrl : `mailto:${contact.email}`} target="_blank" rel="noreferrer noopener" className="btn btn-primary mt-4 w-full">{hasWhatsApp ? "Open WhatsApp" : "Email seller"}</a>}
+        </section>
+
+        <div className="mt-4"><SafetyNote exchange={listing.isTrade} /></div>
+        <p className="mt-5"><Link href={`/report?listing=${listing.id}`} className="link">Report this listing</Link></p>
+      </main>
+    </PageShell>
+  );
+}
+
+function Unavailable({ title, detail }: { title: string; detail: string }) {
+  return (
+    <PageShell active="Browse">
+      <main className="mx-auto w-full max-w-[640px] flex-1 px-4 py-12 sm:px-6">
+        <h1 className="text-2xl font-bold">{title}</h1>
+        <p className="mt-2 text-muted">{detail}</p>
+        <Link href="/browse" className="btn btn-primary mt-6">Browse books</Link>
+      </main>
+    </PageShell>
+  );
 }

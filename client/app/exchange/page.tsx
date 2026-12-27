@@ -4,7 +4,8 @@ import Link from "next/link";
 import { FormEvent, Suspense, useCallback, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { Header, Footer } from "@/components/MarketplaceChrome";
+import { PageShell, PageStatus } from "@/components/MarketplaceChrome";
+import { SafetyNote } from "@/components/SafetyNote";
 import { fetchJson, withBearer } from "@/lib/api";
 import type { Listing } from "@/lib/listings";
 
@@ -27,7 +28,7 @@ type ExchangeRequest = {
 };
 
 export default function ExchangePage() {
-  return <Suspense fallback={<main className="p-8 text-sm text-[#718198]">Loading exchange requests...</main>}><ExchangePageContent /></Suspense>;
+  return <Suspense fallback={<PageStatus>Loading exchange requests...</PageStatus>}><ExchangePageContent /></Suspense>;
 }
 
 function ExchangePageContent() {
@@ -137,33 +138,31 @@ function ExchangePageContent() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]">
-      <Header active="Browse" />
-      <main className="mx-auto w-full max-w-[960px] flex-1 px-5 py-10">
-        <header className="mb-7">
-          <h1 className="text-2xl font-extrabold">Book exchanges</h1>
-          <p className="mt-2 text-sm leading-6 text-[#60728d]">Send and manage exchange requests for books offered for trade. Arrange details in person; this portal has no chat or payment service.</p>
-        </header>
-        {error && <p role="alert" className="mb-4 rounded-lg bg-[#fff0bf] p-3 text-sm text-[#895200]">{error}</p>}
-        {notice && <p role="status" className="mb-4 rounded-lg bg-[#e2f7ed] p-3 text-sm text-[#137b53]">{notice}</p>}
-        {(sessionStatus === "loading" || (Boolean(token) && loading)) ? <p className="text-sm text-[#718198]">Loading exchange requests...</p> : (
-          <div className="space-y-8">
+    <PageShell active="Exchanges">
+      <main className="mx-auto w-full max-w-[860px] flex-1 px-4 py-8 sm:px-6 sm:py-10">
+        <h1 className="text-3xl font-bold">Exchanges</h1>
+        <p className="mt-2 max-w-[65ch] leading-7 text-muted">Answer requests for your books and follow the ones you sent. You arrange the meetup directly with the other student.</p>
+        {error && <p role="alert" className="notice notice-caution mt-5">{error}</p>}
+        {notice && <p role="status" className="notice notice-success mt-5">{notice}</p>}
+        {(sessionStatus === "loading" || (Boolean(token) && loading)) ? <p role="status" className="mt-8 text-muted">Loading exchange requests...</p> : (
+          <div className="mt-8 space-y-10">
             {listingId && (
-              <section className="rounded-xl border border-[#dce4ee] bg-white p-5 shadow-sm">
-                <h2 className="text-lg font-bold">Request an exchange</h2>
-                {!listing ? <p className="mt-3 text-sm text-[#718198]">This listing is not available.</p>
-                  : !listing.isTrade ? <p className="mt-3 text-sm text-[#718198]">This listing is not currently accepting exchange requests.</p>
+              <section className="panel p-5 sm:p-6">
+                <h2 className="text-xl font-bold">Request an exchange</h2>
+                {!listing ? <p className="mt-2 text-muted">This listing is not available.</p>
+                  : !listing.isTrade ? <p className="mt-2 text-muted">This book is for sale only, so it does not accept exchange requests.</p>
                     : (
                       <>
-                        <p className="mt-2 text-sm text-[#60728d]"><b>{listing.title}</b> · offered in exchange for: {listing.tradeRequest}</p>
-                        <form onSubmit={submit} className="mt-4 grid gap-4 sm:grid-cols-2">
-                          <label className="label">Your book title
+                        <p className="mt-3 font-semibold">{listing.title}</p>
+                        <p className="mt-1 text-muted">The owner is looking for: {listing.tradeRequest}</p>
+                        <form onSubmit={submit} className="mt-5 grid gap-5 sm:grid-cols-2">
+                          <label className="label">Title of the book you offer
                             <input required minLength={2} maxLength={200} value={title} onChange={(event) => setTitle(event.target.value)} />
                           </label>
-                          <label className="label">Course code
+                          <label className="label">Its course code
                             <input required minLength={2} maxLength={30} value={course} onChange={(event) => setCourse(event.target.value)} />
                           </label>
-                          <label className="label">Condition (optional)
+                          <label className="label sm:col-span-2">Condition you prefer (optional)
                             <select value={condition} onChange={(event) => setCondition(event.target.value)}>
                               <option value="">No preference</option>
                               <option>Like New</option>
@@ -172,35 +171,39 @@ function ExchangePageContent() {
                               <option>Worn</option>
                             </select>
                           </label>
-                          <label className="label">Note (optional)
-                            <textarea maxLength={1000} rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Share a brief note about the exchange." />
+                          <label className="label sm:col-span-2">Note to the owner (optional)
+                            <textarea maxLength={1000} rows={3} value={notes} onChange={(event) => setNotes(event.target.value)} aria-describedby="note-help" />
+                            <span id="note-help" className="hint">Only you and the owner can see this. Leave out contact and payment details.</span>
                           </label>
-                          <p className="text-xs leading-5 text-[#718198] sm:col-span-2">Your request is visible only to you and this listing’s owner. Do not include contact or payment details.</p>
-                          <button disabled={busyId === "new"} className="rounded-lg bg-[#2864ed] px-5 py-3 text-sm font-bold text-white disabled:opacity-50 sm:col-span-2">
-                            {busyId === "new" ? "Sending..." : "Send exchange request"}
-                          </button>
+                          <div className="sm:col-span-2">
+                            <button disabled={busyId === "new"} className="btn btn-primary">{busyId === "new" ? "Sending..." : "Send exchange request"}</button>
+                          </div>
                         </form>
                       </>
                     )}
               </section>
             )}
             <section>
-              <h2 className="mb-3 text-lg font-bold">Requests for your listings</h2>
-              <RequestList requests={incoming} empty="You have no incoming exchange requests." onDecision={decide} busyId={busyId} />
+              <h2 className="text-xl font-bold">Requests for your books</h2>
+              <RequestList requests={incoming} empty="When a student offers a swap for one of your books, it appears here." onDecision={decide} busyId={busyId} />
             </section>
             <section>
-              <h2 className="mb-3 text-lg font-bold">Your requests</h2>
-              <RequestList requests={outgoing} empty="You have not requested an exchange yet." />
+              <h2 className="text-xl font-bold">Requests you sent</h2>
+              <RequestList requests={outgoing} empty="Open a book marked “For exchange” to offer one of yours." />
             </section>
-            <p className="rounded-lg bg-[#fff0bf] p-4 text-xs leading-5 text-[#895200]"><b>Meet safely:</b> meet in a public campus area during daylight, bring someone you trust if appropriate, inspect both books, and agree the exchange details before handing items over.</p>
+            <SafetyNote exchange />
           </div>
         )}
-        <Link href="/browse" className="mt-8 inline-block text-sm font-bold text-[#2864ed]">Back to Browse</Link>
       </main>
-      <Footer />
-    </div>
+    </PageShell>
   );
 }
+
+const statusStyles: Record<ExchangeRequest["status"], { label: string; className: string }> = {
+  PENDING: { label: "Waiting for an answer", className: "bg-caution text-caution-ink" },
+  ACCEPTED: { label: "Accepted", className: "bg-available-tint text-[#0c5a43]" },
+  DECLINED: { label: "Declined", className: "bg-page text-muted" },
+};
 
 function RequestList({
   requests,
@@ -213,32 +216,28 @@ function RequestList({
   onDecision?: (id: string, status: "ACCEPTED" | "DECLINED") => void;
   busyId?: string | null;
 }) {
-  if (!requests.length) {
-    return <div className="rounded-xl border border-dashed border-[#cbd6e4] bg-white p-8 text-sm text-[#718198]">{empty}</div>;
-  }
+  if (!requests.length) return <p className="mt-2 text-muted">{empty}</p>;
   return (
-    <div className="space-y-3">
+    <ul className="panel mt-3 divide-y divide-line">
       {requests.map((request) => (
-        <article key={request.id} className="rounded-xl border border-[#dce4ee] bg-white p-4 shadow-sm">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <Link href={`/books/${request.listingId}`} className="font-bold text-[#2161ee]">{request.listingTitle}</Link>
-              <p className="mt-1 text-sm">Offered: {request.offeredBookTitle} · {request.offeredBookCourse}</p>
-              {request.requesterFirstName && <p className="mt-1 text-xs text-[#718198]">From {request.requesterFirstName} {request.requesterLastName ?? ""}</p>}
-              {request.conditionPreference && <p className="mt-1 text-xs text-[#718198]">Condition preference: {request.conditionPreference}</p>}
-              {request.notes && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-[#43536d]">{request.notes}</p>}
-              <p className="mt-2 text-[11px] text-[#718198]">Submitted {new Date(request.createdAt).toLocaleString()}{request.listingStatus === "SOLD" ? " · Listing sold" : ""}</p>
-            </div>
-            <span className="rounded bg-slate-100 px-2 py-1 text-[10px] font-bold">{request.status}</span>
+        <li key={request.id} className="p-4 sm:p-5">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+            {request.listingStatus === "ACTIVE" ? <Link href={`/books/${request.listingId}`} className="link text-lg">{request.listingTitle}</Link> : <span className="text-lg font-semibold">{request.listingTitle}</span>}
+            <span className={`rounded px-2.5 py-1 text-sm font-semibold ${statusStyles[request.status].className}`}>{statusStyles[request.status].label}</span>
           </div>
+          <p className="mt-2">Offered: <span className="font-semibold">{request.offeredBookTitle}</span> ({request.offeredBookCourse})</p>
+          {request.requesterFirstName && <p className="mt-1 text-[15px] text-muted">From {request.requesterFirstName} {request.requesterLastName ?? ""}</p>}
+          {request.conditionPreference && <p className="mt-1 text-[15px] text-muted">Preferred condition: {request.conditionPreference}</p>}
+          {request.notes && <p className="mt-3 max-w-[65ch] whitespace-pre-wrap break-words leading-6">{request.notes}</p>}
+          <p className="mt-2 text-[15px] text-muted">Sent {new Date(request.createdAt).toLocaleDateString()}{request.listingStatus === "SOLD" ? ". This book has been sold." : ""}</p>
           {onDecision && request.status === "PENDING" && request.listingStatus === "ACTIVE" && (
-            <div className="mt-3 flex gap-2 border-t border-[#e5eaf1] pt-3">
-              <button type="button" disabled={busyId === request.id} onClick={() => onDecision(request.id, "ACCEPTED")} className="rounded-md bg-[#13835c] px-3 py-2 text-xs font-bold text-white disabled:opacity-50">Accept</button>
-              <button type="button" disabled={busyId === request.id} onClick={() => onDecision(request.id, "DECLINED")} className="rounded-md border border-[#cbd8eb] px-3 py-2 text-xs font-bold text-[#43536d] disabled:opacity-50">Decline</button>
+            <div className="mt-4 flex gap-3">
+              <button type="button" disabled={busyId === request.id} onClick={() => onDecision(request.id, "ACCEPTED")} className="btn btn-primary">Accept</button>
+              <button type="button" disabled={busyId === request.id} onClick={() => onDecision(request.id, "DECLINED")} className="btn btn-secondary">Decline</button>
             </div>
           )}
-        </article>
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }

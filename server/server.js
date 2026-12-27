@@ -451,9 +451,9 @@ app.post('/api/auth/login', authRateLimiter, async (req, res) => {
     await clearFailedLogins(req, normalizedEmail);
     await pool.query(
       `UPDATE users
-       SET contact_display_consent = $1, popia_consented_at = NOW(), popia_consent_version = $2
-       WHERE id = $3`,
-      [consent.displayContactDetails === true, POPIA_CONSENT_VERSION, user.id],
+       SET popia_consented_at = NOW(), popia_consent_version = $1
+       WHERE id = $2`,
+      [POPIA_CONSENT_VERSION, user.id],
     );
     return res.json({
       user: { id: user.id, email: user.email, phone: user.phone, role: user.role, firstName: user.first_name, lastName: user.last_name },
@@ -1067,7 +1067,10 @@ app.post('/api/reports', authenticate, async (req, res) => {
 
 app.patch('/api/users/me', authenticate, async (req, res) => {
   if (!requireConfiguration(res)) return;
-  const { firstName, lastName, gender, phone, campus, faculty } = req.body || {};
+  const { firstName, lastName, gender, phone, campus, faculty, displayContactDetails } = req.body || {};
+  if (displayContactDetails !== undefined && typeof displayContactDetails !== 'boolean') {
+    return res.status(400).json({ error: 'The contact sharing choice must be true or false.' });
+  }
   try {
     await pool.query(
       `UPDATE users
@@ -1076,9 +1079,10 @@ app.patch('/api/users/me', authenticate, async (req, res) => {
            gender = COALESCE($3, gender),
            phone = COALESCE($4, phone),
            campus = COALESCE($5, campus),
-           faculty = COALESCE($6, faculty)
-       WHERE id = $7`,
-      [firstName, lastName, gender, phone, campus, faculty, req.user.sub],
+           faculty = COALESCE($6, faculty),
+           contact_display_consent = COALESCE($7, contact_display_consent)
+       WHERE id = $8`,
+      [firstName, lastName, gender, phone, campus, faculty, displayContactDetails, req.user.sub],
     );
     return res.json({ success: true });
   } catch (error) {
@@ -1090,7 +1094,7 @@ app.patch('/api/users/me', authenticate, async (req, res) => {
 app.get('/api/users/me', authenticate, async (req, res) => {
   if (!requireConfiguration(res)) return;
   try {
-    const result = await pool.query('SELECT id, email, first_name, last_name, gender, phone, campus, faculty, role FROM users WHERE id = $1', [req.user.sub]);
+    const result = await pool.query('SELECT id, email, first_name, last_name, gender, phone, campus, faculty, contact_display_consent, role FROM users WHERE id = $1', [req.user.sub]);
     if (!result.rows[0]) return res.status(404).json({ error: 'User not found.' });
     return res.json({ user: result.rows[0] });
   } catch (error) {

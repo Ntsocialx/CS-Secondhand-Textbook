@@ -4,7 +4,7 @@ export async function fetchJson<T>(url: string, options?: RequestInit): Promise<
     response = await fetch(url, options);
   } catch (error) {
     if (error instanceof TypeError) {
-      throw new Error("Unable to connect to the marketplace API. Check that the Express server is running.");
+      throw new Error("Campus Exchange could not be reached. Check your internet connection and try again.");
     }
     throw error;
   }

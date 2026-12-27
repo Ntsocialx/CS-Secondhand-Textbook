@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { FormEvent, useState } from "react";
-import { Logo } from "@/components/MarketplaceChrome";
+import { AccountShell } from "@/components/MarketplaceChrome";
 import { fetchJson } from "@/lib/api";
 import { isVerifiedStudentEmail, verifiedStudentDomainHint } from "@/lib/studentEmail";
 
@@ -36,23 +35,17 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f7f9fc] text-[#142039]">
-      <header className="border-b border-[#e4eaf2] bg-white"><div className="mx-auto flex h-[58px] max-w-[1080px] items-center justify-between px-5"><Logo /><Link href="/login" className="text-[10px] text-[#718198]">← Back to sign in</Link></div></header>
-      <main className="flex flex-1 items-center justify-center px-5 py-12">
-        <section className="w-full max-w-[420px] rounded-2xl border border-[#dce4ee] bg-white p-7 shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#2864ed]">Account recovery</p>
-          <h1 className="mt-3 text-2xl font-extrabold">Forgot your password?</h1>
-          <p className="mt-2 text-xs leading-5 text-[#718198]">Enter your student email. If an account exists, we’ll send a time-limited reset link.</p>
-          <form onSubmit={submit} className="mt-5 space-y-4">
-            <label className="label">Verified student email
-              <input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@student.tut.ac.za" />
-            </label>
-            {error && <p role="alert" className="rounded-lg bg-[#fff0bf] p-3 text-xs font-bold text-[#895200]">{error}</p>}
-            {message && <p role="status" className="rounded-lg bg-[#e2f7ed] p-3 text-xs leading-5 text-[#137b53]">{message}</p>}
-            <button disabled={busy} className="w-full rounded-lg bg-[#2864ed] px-4 py-3 text-xs font-bold text-white disabled:opacity-50">{busy ? "Sending..." : "Send reset link"}</button>
-          </form>
-        </section>
-      </main>
-    </div>
+    <AccountShell backHref="/login" backLabel="Back to sign in">
+      <h1 className="text-3xl font-bold">Forgot your password?</h1>
+      <p className="mt-2 leading-7 text-muted">Enter your student email. If an account exists, we’ll send a time-limited reset link.</p>
+      <form onSubmit={submit} className="panel mt-6 space-y-5 p-5 sm:p-6">
+        <label className="label">Student email
+          <input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@student.tut.ac.za" />
+        </label>
+        {error && <p role="alert" className="notice notice-caution">{error}</p>}
+        {message && <p role="status" className="notice notice-success">{message}</p>}
+        <button disabled={busy} className="btn btn-primary w-full">{busy ? "Sending..." : "Send reset link"}</button>
+      </form>
+    </AccountShell>
   );
 }
